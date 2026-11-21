@@ -77,6 +77,22 @@ export function validateProject(values: ProjectFormValues, existingNames: string
   return { ok: true, data: { name, description, status: values.status, stack, tasks } };
 }
 
+/**
+ * Check the *shape* of form values sent to a Server Action. Server Actions
+ * are public HTTP endpoints, so the argument can be anything; this runs
+ * before `validateProject` (which assumes the right types).
+ */
+export function parseProjectFormValues(raw: unknown): ProjectFormValues | null {
+  if (!isRecord(raw)) return null;
+  const { name, description, status, stack, tasks } = raw;
+  if (!isString(name) || !isString(description) || !isString(stack) || !isOneOf(projectStatuses, status)) return null;
+  const parsedTasks = parseArray(tasks, (t) =>
+    isRecord(t) && isString(t.id) && isString(t.title) && typeof t.done === "boolean" ? { id: t.id, title: t.title, done: t.done } : null,
+  );
+  if (!parsedTasks) return null;
+  return { name, description, status, stack, tasks: parsedTasks };
+}
+
 /** Validate a project read from storage (untrusted JSON). */
 export function parseProject(raw: unknown): Project | null {
   if (!isRecord(raw)) return null;

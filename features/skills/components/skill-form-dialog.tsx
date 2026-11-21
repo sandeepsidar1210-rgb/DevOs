@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormField, fieldA11y } from "@/components/shared/form-field";
-import { SKILL_LEVELS, SKILL_NAME_MAX, validateSkill, type SkillErrors, type SkillFormValues, type SkillInput } from "../lib/validation";
+import { InlineAlert } from "@/components/shared/inline-alert";
+import type { ActionResult } from "@/lib/action-result";
+import { SKILL_LEVELS, SKILL_NAME_MAX, validateSkill, type SkillErrors, type SkillFormValues } from "../lib/validation";
 import { levelLabels, skillCategories, type SkillCategory, type SkillLevel, type UserSkill } from "../types";
 
 interface SkillFormDialogProps {
@@ -14,7 +17,7 @@ interface SkillFormDialogProps {
   onOpenChange: (open: boolean) => void;
   skill?: UserSkill;
   otherNames: string[];
-  onSave: (input: SkillInput) => void;
+  onSave: (values: SkillFormValues) => Promise<ActionResult<SkillErrors>>;
 }
 
 export function SkillFormDialog({ open, onOpenChange, skill, otherNames, onSave }: SkillFormDialogProps) {
@@ -29,10 +32,8 @@ export function SkillFormDialog({ open, onOpenChange, skill, otherNames, onSave 
           skill={skill}
           otherNames={otherNames}
           onCancel={() => onOpenChange(false)}
-          onSave={(input) => {
-            onSave(input);
-            onOpenChange(false);
-          }}
+          onSave={onSave}
+          onSaved={() => onOpenChange(false)}
         />
       </DialogContent>
     </Dialog>
@@ -42,11 +43,12 @@ export function SkillFormDialog({ open, onOpenChange, skill, otherNames, onSave 
 interface SkillFormProps {
   skill?: UserSkill;
   otherNames: string[];
-  onSave: (input: SkillInput) => void;
+  onSave: (values: SkillFormValues) => Promise<ActionResult<SkillErrors>>;
+  onSaved: () => void;
   onCancel: () => void;
 }
 
-function SkillForm({ skill, otherNames, onSave, onCancel }: SkillFormProps) {
+function SkillForm({ skill, otherNames, onSave, onSaved, onCancel }: SkillFormProps) {
   const [values, setValues] = useState<SkillFormValues>(() => ({
     name: skill?.name ?? "",
     category: skill?.category ?? "Languages",
@@ -54,6 +56,8 @@ function SkillForm({ skill, otherNames, onSave, onCancel }: SkillFormProps) {
     target: skill?.target ?? 3,
   }));
   const [errors, setErrors] = useState<SkillErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
   function set<K extends keyof SkillFormValues>(key: K, value: SkillFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }));
@@ -62,9 +66,15 @@ function SkillForm({ skill, otherNames, onSave, onCancel }: SkillFormProps) {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const result = validateSkill(values, otherNames);
-    if (result.ok) onSave(result.data);
-    else setErrors(result.errors);
+    const check = validateSkill(values, otherNames);
+    if (!check.ok) return setErrors(check.errors);
+    setFormError(null);
+    startTransition(async () => {
+      const result = await onSave(values);
+      if (result.ok) return onSaved();
+      if (result.fieldErrors) setErrors(result.fieldErrors);
+      if (result.message) setFormError(result.message);
+    });
   }
 
   const levelSelect = (key: "level" | "target", label: string) => (
@@ -85,7 +95,7 @@ function SkillForm({ skill, otherNames, onSave, onCancel }: SkillFormProps) {
   );
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-4">
+    <form onSubmit={handleSubmit} noValidate aria-busy={pending} className="grid gap-4">
       <FormField id="skill-name" label="Skill" error={errors.name}>
         <Input
           {...fieldA11y("skill-name", errors.name)}
@@ -114,11 +124,13 @@ function SkillForm({ skill, otherNames, onSave, onCancel }: SkillFormProps) {
         {levelSelect("level", "Current level")}
         {levelSelect("target", "Target level")}
       </div>
+      <InlineAlert message={formError} onDismiss={() => setFormError(null)} />
       <DialogFooter className="pt-2">
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={pending}>
           Cancel
         </Button>
-        <Button type="submit" size="sm">
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending && <Loader2 className="animate-spin" />}
           {skill ? "Save changes" : "Add skill"}
         </Button>
       </DialogFooter>

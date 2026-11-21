@@ -1,7 +1,7 @@
 # DevOS — Architecture & Planning
 
 > Living document. Updated at the end of every milestone.
-> Last updated: Milestone 2b (Projects & Skills CRUD on localStorage).
+> Last updated: Milestone 3 (PostgreSQL + Prisma).
 
 ---
 
@@ -49,15 +49,15 @@ devos/
 ├─ features/                    # One folder per product module (dashboard, dsa, projects, skills, internships, reports)
 │  └─ dsa/
 │     ├─ components/            # Widgets used only by this module
-│     ├─ data/                  # get-*.ts data access (+ sample-data.ts until M3)
+│     ├─ data/                  # server-only queries + enum mappers
+│     ├─ actions.ts             # Server Actions (mutations)
 │     ├─ lib/                   # Pure logic: filters, stats, validation, mutations (+ *.test.ts)
-│     ├─ store/                 # (projects, skills) client-side persistence until M3
 │     └─ types.ts               # Domain types for this module
 ├─ hooks/                       # Reusable React hooks (useIsMac)
 ├─ config/                      # Static app config: navigation, site metadata
 ├─ lib/                         # Framework-agnostic helpers (cn(), formatters)
-│  └─ server/                   # (later) db client, auth, API clients — server-only
-├─ prisma/                      # (Milestone 3) schema.prisma + migrations
+│  └─ server/                   # server-only: Prisma client, current user, action helpers
+├─ prisma/                      # schema.prisma, migrations/, seed.ts + seed-data/
 └─ docs/                        # Architecture, roadmap, milestone notes
 ```
 
@@ -96,7 +96,7 @@ Principles:
 1. **Server-first.** Data is read in Server Components and passed down as plain props. Client Components receive serialisable data only.
 2. **One data-access layer.** UI never calls Prisma or `fetch` directly; it calls functions like `getDashboardData()` or a feature store's actions (`projectActions.create(...)`). Today those return sample data or use localStorage; later they query the DB — the components don't change.
 
-   **Interim persistence (Milestone 2b):** Projects and Skills are stored in the browser via `lib/local-store.ts` (versioned, validated on read, synced across tabs). Each feature has exactly one store file (`features/<module>/store/*-store.ts`). In Milestone 3 those stores are replaced by Server Actions + Prisma, with a one-time import of existing browser data.
+   **Data layer (Milestone 3):** each feature has server-only queries in `features/<module>/data/` (always filtered by `userId`), enum mappers, and Server Actions in `features/<module>/actions.ts`. Pages render a static shell and stream user data inside `<Suspense>` (Partial Prerendering). `lib/server/current-user.ts` is the single place that decides whose data a request sees: the seeded demo user until Better Auth replaces it in Milestone 4.
 3. **Mutations via Server Actions**, validated with a schema (Zod, added when we first need it) and always re-checking the session.
 4. **External APIs are synced, not called per page view.** GitHub data is fetched in the background and stored, so the dashboard reads from our DB (fast, rate-limit friendly).
 5. **AI is an enhancement.** The Claude mentor reads a summary of the user's own data and produces suggestions; the app works fully without it.
@@ -141,7 +141,7 @@ User ─┬─< Session / Account      (Better Auth tables)
 Notes on key decisions:
 
 - `DsaProblem` is **shared** (one row per real problem) while `DsaAttempt` is per-user. This avoids duplicating "Two Sum" a thousand times and enables future "popular problems" features.
-- `Skill` is shared, `UserSkill` is the join table holding the user's level — a classic many-to-many with payload.
+- **Implemented (M3) as a per-user `Skill` table** (name, category, level, target) instead of a shared `Skill` + `UserSkill` join. A shared catalog adds nothing until there are cross-user features; it can be introduced by a migration later. DSA *does* use the shared-catalog pattern (`dsa_problems` + `dsa_attempts`).
 - `ActivityLog` is the single source of truth for "time coded", whatever the source. Reports are **derived** from it with SQL aggregates rather than stored, until performance says otherwise.
 - `ContributionDay` has a unique index on `(githubAccountId, date)` so re-syncing is an idempotent upsert.
 - Enums (`Difficulty`, `ProjectStatus`, `ApplicationStage`) live in Prisma so invalid states can't be stored.
@@ -187,7 +187,10 @@ See [`ROADMAP.md`](./ROADMAP.md).
 - **AI safety**: we send Claude only the summary data needed, apply per-user rate limits and cost caps, and treat model output as untrusted text (rendered as plain text/markdown, never as HTML).
 - **Headers**: CSP and security headers before deployment; cookies `httpOnly`, `secure`, `sameSite=lax` (Better Auth defaults).
 - **Dependencies**: keep the list short; `npm audit` before each release.
-- **localStorage (interim)**: readable by any script on the origin and editable by the user, so it holds only non-sensitive personal tracking data, never tokens or credentials. All reads are validated; invalid data is discarded. React escapes rendered text, so stored strings can't inject HTML.
+- **Database access** only in server-only modules (`lib/server/db.ts` imports `server-only`). Every query and Server Action filters by the server-resolved `userId`; writes use `where: { id, userId }` so a client can't touch another user's rows by guessing ids. Action arguments are shape-checked and re-validated on the server. Unexpected errors are logged server-side and returned as a generic message.
+- **Database constraints** back up app validation: foreign keys with cascades, `(userId, name)` unique indexes, and CHECK constraints (skill levels 1–5, non-negative minutes).
+- **Connections** use TLS (`sslmode=require`, which `pg` currently treats as `verify-full`; switch to `verify-full` explicitly before `pg` v9). The app uses the pooled URL; only the CLI uses the direct URL.
+- **No auth yet (until M4):** production mode refuses to serve data unless `DEVOS_ALLOW_DEMO_USER=true`. Never deploy publicly before Milestone 4.
 
 ---
 
@@ -195,7 +198,7 @@ See [`ROADMAP.md`](./ROADMAP.md).
 
 | Challenge | Plan |
 | --- | --- |
-| **Cache Components rules** (Next 16): uncached/request data outside `<Suspense>` errors at build time. | Keep the shell static; wrap user-specific sections in `<Suspense>` with skeletons; use `"use cache"` + `cacheTag` for shared data and `updateTag` after mutations. |
+| **Cache Components rules** (Next 16): uncached/request data outside `<Suspense>` errors at build time. | ✅ Applied in M3: static shell + `<Suspense>` sections; `connection()` in `getCurrentUserId` keeps user data request-time; Server Actions call `refresh()`. `"use cache"` + `cacheTag` reserved for shared data later. |
 | **Charts are client-only** (Recharts uses the DOM). | Chart components are small `"use client"` leaves that receive data as props from a Server Component. |
 | **GitHub rate limits** (5,000 req/h per token). | Background sync into our DB, conditional requests (ETags), incremental sync by `since`. |
 | **Time zones** for streaks and "today". | Store timestamps in UTC; store the user's IANA time zone; compute day buckets in that zone. |

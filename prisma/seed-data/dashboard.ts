@@ -1,24 +1,11 @@
 /**
- * ⚠️ SAMPLE DATA — NOT REAL ⚠️
- * Hand-written placeholder values so the dashboard UI can be built before
- * the database exists (Milestone 3). Nothing here comes from GitHub, a DB
- * or any API. The UI shows a "Sample data" badge while this file is used.
+ * DEMO SEED DATA — invented records for the demo user (prisma/seed.ts).
+ * Dates are written relative to SEED_ANCHOR_DATE and shifted to "today"
+ * when the seed runs, so the demo always looks current.
  */
-import type { ActivityDay, DailyGoal, WeeklyTarget } from "../types";
+import type { ActivityDay, DailyGoal } from "@/features/dashboard/types";
 
-/** Dashboard-only sample values. DSA and project numbers come from those modules. */
-export interface DashboardSampleData {
-  codingTime: { value: string; change: string };
-  streak: { current: number; best: number };
-  activity: ActivityDay[];
-  goals: DailyGoal[];
-  weeklyTargets: WeeklyTarget[];
-}
-
-export const sampleDashboardData: DashboardSampleData = {
-  codingTime: { value: "18.5h", change: "+12% vs last week" },
-  streak: { current: 12, best: 21 },
-
+export const sampleDashboardData: { activity: ActivityDay[]; goals: DailyGoal[] } = {
   // Minutes per day for the last 14 days, oldest first.
   activity: [
     { date: "2026-11-08", projects: 95, dsa: 40, learning: 20 },
@@ -43,11 +30,5 @@ export const sampleDashboardData: DashboardSampleData = {
     { id: "g3", title: "Read the Next.js caching guide", category: "Learning", completed: false },
     { id: "g4", title: "Revise binary search patterns", category: "DSA", completed: false },
     { id: "g5", title: "Update resume project section", category: "Career", completed: false },
-  ],
-
-  weeklyTargets: [
-    { id: "w1", label: "Coding hours", current: 18.5, target: 20, unit: "h" },
-    { id: "w3", label: "Project tasks shipped", current: 7, target: 8, unit: "" },
-    { id: "w4", label: "Learning sessions", current: 3, target: 3, unit: "" },
   ],
 };

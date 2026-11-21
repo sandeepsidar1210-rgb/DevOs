@@ -4,14 +4,13 @@ import { ProgressBar } from "@/components/shared/progress-bar";
 import type { ActivityDay, WeeklyTarget } from "../types";
 import { formatWeekday } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { DAILY_GOAL_MINUTES } from "../config";
 
 interface WeeklyProgressProps {
   targets: WeeklyTarget[];
   /** Last 7 days of activity, used for the day-by-day strip. */
   week: ActivityDay[];
 }
-
-const DAILY_GOAL_MINUTES = 120;
 
 export function WeeklyProgress({ targets, week }: WeeklyProgressProps) {
   const overall = targets.reduce((sum, t) => sum + Math.min(t.current / t.target, 1), 0) / Math.max(targets.length, 1);

@@ -1,9 +1,10 @@
 /**
- * ⚠️ SAMPLE DATA — NOT REAL ⚠️  (replaced by the database in Milestone 3)
- * Problem titles are real, well-known practice problems; the "solved" log
- * itself is invented.
+ * DEMO SEED DATA — invented records for the demo user (prisma/seed.ts).
+ * Dates are written relative to SEED_ANCHOR_DATE and shifted to "today"
+ * when the seed runs, so the demo always looks current.
+ * Problem titles are real, well-known practice problems; the log is invented.
  */
-import type { ProblemLog } from "../types";
+import type { ProblemLog } from "@/features/dsa/types";
 
 export const sampleProblems: ProblemLog[] = [
   { id: "d1", title: "Two Sum", platform: "LeetCode", difficulty: "Easy", topics: ["Arrays", "Hashing"], solvedAt: "2026-11-01", timeMinutes: 10, status: "Solved" },

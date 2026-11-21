@@ -21,6 +21,9 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
   }, [error]);
 
   const digest = error instanceof Error && "digest" in error ? String(error.digest) : undefined;
+  // In development Next forwards the real message (e.g. "DATABASE_URL is not set"); in production it's
+  // replaced by a generic one, so showing it here never leaks server details to users.
+  const devMessage = process.env.NODE_ENV === "development" && error instanceof Error ? error.message : undefined;
 
   return (
     <Card className="border-dashed shadow-none">
@@ -30,6 +33,7 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
         description={
           <>
             This page failed to load. Try again, or pick another module from the sidebar.
+            {devMessage && <span className="mt-3 block rounded-md bg-muted px-3 py-2 text-left font-mono text-xs text-foreground">{devMessage}</span>}
             {digest && <span className="mt-2 block font-mono text-xs text-subtle-foreground">Error id: {digest}</span>}
           </>
         }

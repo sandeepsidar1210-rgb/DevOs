@@ -1,12 +1,12 @@
+import type { Project } from "@/features/projects/types";
+
 /**
- * Domain types for the dashboard.
- * These describe the shape the UI needs. In Milestone 3 the data-access
- * layer will build these same shapes from Prisma queries, so the
- * components won't need to change.
+ * Domain types for the dashboard: the plain, serialisable shapes the UI
+ * needs. `data/get-dashboard-data.ts` builds them from database rows.
  */
 
 export interface OverviewStat {
-  id: "codingTime" | "dsaSolved" | "streak";
+  id: "codingTime" | "dsaSolved" | "activeProjects" | "streak";
   label: string;
   value: string;
   /** Short context line, e.g. "+12% vs last week". */
@@ -41,10 +41,12 @@ export interface WeeklyTarget {
 }
 
 export interface DashboardData {
-  /** The "today" the sample data is anchored to (ISO date). */
-  referenceDate: string;
+  /** Today's date (`YYYY-MM-DD`, UTC) the numbers were computed for. */
+  today: string;
   stats: OverviewStat[];
   activity: ActivityDay[];
   goals: DailyGoal[];
+  /** Most recently active projects. */
+  projects: Project[];
   weeklyTargets: WeeklyTarget[];
 }

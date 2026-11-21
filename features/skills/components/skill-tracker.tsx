@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowRight, Gauge, Layers, MoreHorizontal, Pencil, Plus, RotateCcw, Sparkles, Target, Trash2, TrendingUp } from "lucide-react";
+import { useOptimistic, useState, useTransition } from "react";
+import { ArrowRight, Gauge, Layers, MoreHorizontal, Pencil, Plus, Sparkles, Target, Trash2, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,53 +13,66 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { ProgressBar } from "@/components/shared/progress-bar";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
-import { averageLevel, focusSkills, groupByCategory, skillGap, targetProgress } from "../lib/skills";
-import { skillActions, useSkills } from "../store/skills-store";
-import { levelLabels, type UserSkill } from "../types";
+import { useDialogState } from "@/hooks/use-dialog-state";
+import { createSkillAction, deleteSkillAction, setSkillLevelAction, updateSkillAction } from "../actions";
+import { averageLevel, focusSkills, groupByCategory, setSkillLevel, skillGap, targetProgress } from "../lib/skills";
+import { levelLabels, type SkillLevel, type UserSkill } from "../types";
 import { LevelPicker } from "./level-picker";
 import { SkillFormDialog } from "./skill-form-dialog";
 
-type DialogState = { type: "none" } | { type: "create" } | { type: "edit"; skill: UserSkill } | { type: "delete"; skill: UserSkill } | { type: "reset" };
+type DialogTarget = { type: "create" } | { type: "edit"; skill: UserSkill } | { type: "delete"; skill: UserSkill };
 
 /**
  * Everything on this page is derived from one list of skills, so any
  * change (add, edit, delete, level click) updates every stat, meter and
  * the focus list in the same render.
  */
-export function SkillTracker() {
-  const { skills, ready } = useSkills();
-  const [dialog, setDialog] = useState<DialogState>({ type: "none" });
-  const close = () => setDialog({ type: "none" });
+interface SkillTrackerProps {
+  /** Fetched on the server; refreshed after each Server Action. */
+  skills: UserSkill[];
+}
+
+export function SkillTracker({ skills: serverSkills }: SkillTrackerProps) {
+  // Level clicks update instantly (optimistic), then the server confirms.
+  const [skills, setOptimisticLevel] = useOptimistic(serverSkills, (list: UserSkill[], change: { id: string; level: SkillLevel }) =>
+    setSkillLevel(list, change.id, change.level),
+  );
+  const [, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const dialog = useDialogState<DialogTarget>();
+  const target = dialog.target;
 
   const atTarget = skills.filter((s) => skillGap(s) === 0).length;
   const progress = targetProgress(skills);
   const focus = focusSkills(skills);
   const otherNames = (exceptId?: string) => skills.filter((s) => s.id !== exceptId).map((s) => s.name);
 
-  if (!ready) return <SkillTrackerSkeleton />;
+  function setLevel(id: string, level: SkillLevel) {
+    startTransition(async () => {
+      setOptimisticLevel({ id, level });
+      const result = await setSkillLevelAction(id, level);
+      if (!result.ok) setError(result.message ?? "Couldn't update the level.");
+    });
+  }
+
+  async function deleteSkill(id: string) {
+    const result = await deleteSkillAction(id);
+    if (!result.ok) setError(result.message ?? "Couldn't delete the skill.");
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex justify-end gap-2">
-        <Button size="sm" onClick={() => setDialog({ type: "create" })}>
+        <Button size="sm" onClick={() => dialog.open({ type: "create" })}>
           <Plus /> Add skill
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon-sm" aria-label="More skill actions">
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setDialog({ type: "reset" })}>
-              <RotateCcw /> Reset to sample data
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
+
+      <InlineAlert message={error} onDismiss={() => setError(null)} />
 
       <section aria-label="Skills summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard label="Skills tracked" value={String(skills.length)} icon={Layers} />
@@ -76,7 +88,7 @@ export function SkillTracker() {
             title="No skills yet"
             description="Add the skills you're building, with a current and target level."
             action={
-              <Button size="sm" onClick={() => setDialog({ type: "create" })}>
+              <Button size="sm" onClick={() => dialog.open({ type: "create" })}>
                 <Plus /> Add skill
               </Button>
             }
@@ -98,7 +110,7 @@ export function SkillTracker() {
                     {group.skills.map((s) => (
                       <li key={s.id} className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate text-sm">{s.name}</span>
-                        <LevelPicker skillName={s.name} level={s.level} target={s.target} onChange={(level) => skillActions.setLevel(s.id, level)} />
+                        <LevelPicker skillName={s.name} level={s.level} target={s.target} onChange={(level) => setLevel(s.id, level)} />
                         <span className="w-8 text-right font-mono text-xs text-subtle-foreground tabular-nums">
                           {s.level}/{s.target}
                         </span>
@@ -109,11 +121,11 @@ export function SkillTracker() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => setDialog({ type: "edit", skill: s })}>
+                            <DropdownMenuItem onSelect={() => dialog.open({ type: "edit", skill: s })}>
                               <Pencil /> Edit
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem variant="destructive" onSelect={() => setDialog({ type: "delete", skill: s })}>
+                            <DropdownMenuItem variant="destructive" onSelect={() => dialog.open({ type: "delete", skill: s })}>
                               <Trash2 /> Delete
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -160,56 +172,28 @@ export function SkillTracker() {
       )}
 
       <SkillFormDialog
-        open={dialog.type === "create" || dialog.type === "edit"}
-        onOpenChange={(open) => !open && close()}
-        skill={dialog.type === "edit" ? dialog.skill : undefined}
-        otherNames={otherNames(dialog.type === "edit" ? dialog.skill.id : undefined)}
-        onSave={(input) => (dialog.type === "edit" ? skillActions.update(dialog.skill.id, input) : skillActions.create(input))}
+        open={dialog.isOpen("create") || dialog.isOpen("edit")}
+        onOpenChange={(open) => !open && dialog.close()}
+        skill={target?.type === "edit" ? target.skill : undefined}
+        otherNames={otherNames(target?.type === "edit" ? target.skill.id : undefined)}
+        onSave={(values) => (target?.type === "edit" ? updateSkillAction(target.skill.id, values) : createSkillAction(values))}
       />
       <ConfirmDialog
-        open={dialog.type === "delete"}
-        onOpenChange={(open) => !open && close()}
+        open={dialog.isOpen("delete")}
+        onOpenChange={(open) => !open && dialog.close()}
         title="Delete skill?"
         description={
-          dialog.type === "delete" && (
+          target?.type === "delete" && (
             <>
-              <span className="font-medium text-foreground">{dialog.skill.name}</span> will be removed from this browser. This can&apos;t be undone.
+              <span className="font-medium text-foreground">{target.skill.name}</span> will be permanently deleted. This can&apos;t be undone.
             </>
           )
         }
         confirmLabel="Delete skill"
         destructive
-        onConfirm={() => dialog.type === "delete" && skillActions.remove(dialog.skill.id)}
-      />
-      <ConfirmDialog
-        open={dialog.type === "reset"}
-        onOpenChange={(open) => !open && close()}
-        title="Reset to sample data?"
-        description="All your skill changes in this browser will be replaced with the original sample skills."
-        confirmLabel="Reset skills"
-        destructive
-        onConfirm={skillActions.resetToSample}
+        onConfirm={() => (target?.type === "delete" ? deleteSkill(target.skill.id) : undefined)}
       />
     </div>
   );
 }
 
-function SkillTrackerSkeleton() {
-  return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading skills">
-      <div className="flex justify-end">
-        <Skeleton className="h-8 w-28" />
-      </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-24 rounded-xl" />
-        ))}
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton key={i} className="h-56 rounded-xl" />
-        ))}
-      </div>
-    </div>
-  );
-}

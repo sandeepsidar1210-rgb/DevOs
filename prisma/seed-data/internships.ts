@@ -1,8 +1,10 @@
 /**
- * ⚠️ SAMPLE DATA — NOT REAL ⚠️  (replaced by the database in Milestone 3)
+ * DEMO SEED DATA — invented records for the demo user (prisma/seed.ts).
+ * Dates are written relative to SEED_ANCHOR_DATE and shifted to "today"
+ * when the seed runs, so the demo always looks current.
  * Company names are fictional on purpose.
  */
-import type { Application, PrepItem } from "../types";
+import type { Application, PrepItem } from "@/features/internships/types";
 
 export const sampleApplications: Application[] = [
   { id: "a1", company: "Lumen Robotics", role: "Software Engineering Intern", location: "Remote", stage: "Wishlist", updatedAt: "2026-11-19", nextStep: "Applications open Dec 1" },

@@ -1,0 +1,274 @@
+// DevOS database schema — Milestone 3.
+//
+// Conventions
+// - Every user-owned table has `userId` and an index starting with it:
+//   all queries are scoped to the current user (see lib/server/current-user.ts).
+// - Deleting a user cascades to their data.
+// - Enum values are UPPER_SNAKE_CASE; feature mappers translate them to UI labels.
+// - Tables use snake_case plural names via @@map; columns keep Prisma's camelCase.
+//
+// Tables for GitHub, the AI mentor and reports arrive with their milestones
+// (each as a new migration).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────── Users ───────────────────────────────
+
+/// Shape matches what Better Auth expects (Milestone 4 adds Session/Account/Verification).
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  projects     Project[]
+  skills       Skill[]
+  dsaAttempts  DsaAttempt[]
+  applications Application[]
+  prepItems    PrepItem[]
+  goals        Goal[]
+  activity     ActivityLog[]
+
+  @@map("users")
+}
+
+// ────────────────────────────── Projects ─────────────────────────────
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  SHIPPING
+  PAUSED
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  userId      String
+  name        String
+  description String        @default("")
+  status      ProjectStatus @default(PLANNING)
+  stack       String[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks ProjectTask[]
+
+  /// Backstop for the case-insensitive check done in validation.
+  @@unique([userId, name])
+  @@index([userId, updatedAt])
+  @@map("projects")
+}
+
+model ProjectTask {
+  id          String    @id @default(cuid())
+  projectId   String
+  title       String
+  done        Boolean   @default(false)
+  /// Display order within the project (0-based).
+  position    Int
+  /// Set when a task is marked done; powers "tasks shipped this week".
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, position])
+  @@map("project_tasks")
+}
+
+// ─────────────────────────────── Skills ──────────────────────────────
+
+enum SkillCategory {
+  LANGUAGES
+  FRONTEND
+  BACKEND
+  CS_FUNDAMENTALS
+  TOOLS
+}
+
+/// Per-user skill. A shared skill catalog was considered (see ARCHITECTURE §5)
+/// but adds no value until there are cross-user features; it can be introduced
+/// with a later migration.
+model Skill {
+  id        String        @id @default(cuid())
+  userId    String
+  name      String
+  category  SkillCategory
+  /// 1 (Aware) … 5 (Expert); range enforced in validation.
+  level     Int
+  target    Int
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@index([userId, category])
+  @@map("skills")
+}
+
+// ──────────────────────────────── DSA ────────────────────────────────
+
+enum Platform {
+  LEETCODE
+  CODEFORCES
+  GEEKSFORGEEKS
+  HACKERRANK
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum ProblemStatus {
+  SOLVED
+  REVISIT
+}
+
+/// Shared catalog: one row per real problem, reused by every user.
+model DsaProblem {
+  id         String     @id @default(cuid())
+  platform   Platform
+  slug       String
+  title      String
+  difficulty Difficulty
+  topics     String[]
+
+  attempts DsaAttempt[]
+
+  @@unique([platform, slug])
+  @@map("dsa_problems")
+}
+
+model DsaAttempt {
+  id          String        @id @default(cuid())
+  userId      String
+  problemId   String
+  solvedAt    DateTime      @db.Date
+  timeMinutes Int
+  status      ProblemStatus @default(SOLVED)
+  createdAt   DateTime      @default(now())
+
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem DsaProblem @relation(fields: [problemId], references: [id], onDelete: Restrict)
+
+  @@index([userId, solvedAt])
+  @@map("dsa_attempts")
+}
+
+// ─────────────────────────── Internship prep ─────────────────────────
+
+enum ApplicationStage {
+  WISHLIST
+  APPLIED
+  ASSESSMENT
+  INTERVIEW
+  OFFER
+  REJECTED
+}
+
+model Application {
+  id        String           @id @default(cuid())
+  userId    String
+  company   String
+  role      String
+  location  String
+  stage     ApplicationStage @default(WISHLIST)
+  nextStep  String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, stage])
+  @@map("applications")
+}
+
+enum PrepArea {
+  RESUME
+  DSA
+  CORE_CS
+  BEHAVIOURAL
+}
+
+model PrepItem {
+  id       String   @id @default(cuid())
+  userId   String
+  title    String
+  area     PrepArea
+  done     Boolean  @default(false)
+  position Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, area, position])
+  @@map("prep_items")
+}
+
+// ──────────────────────── Goals & coding activity ────────────────────
+
+enum GoalCategory {
+  DSA
+  PROJECT
+  LEARNING
+  CAREER
+}
+
+/// A goal for a specific day ("Today's goals" on the dashboard).
+model Goal {
+  id          String       @id @default(cuid())
+  userId      String
+  title       String
+  category    GoalCategory
+  date        DateTime     @db.Date
+  completed   Boolean      @default(false)
+  completedAt DateTime?
+  position    Int          @default(0)
+  createdAt   DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("goals")
+}
+
+enum ActivityCategory {
+  PROJECTS
+  DSA
+  LEARNING
+}
+
+enum ActivitySource {
+  MANUAL
+  GITHUB
+}
+
+/// Minutes spent on a category on a given day. Single source of truth for
+/// "time coded"; reports are derived from it.
+model ActivityLog {
+  id        String           @id @default(cuid())
+  userId    String
+  date      DateTime         @db.Date
+  category  ActivityCategory
+  minutes   Int
+  source    ActivitySource   @default(MANUAL)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("activity_logs")
+}

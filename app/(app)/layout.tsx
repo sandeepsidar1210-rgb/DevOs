@@ -1,5 +1,6 @@
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Topbar } from "@/components/layout/topbar";
+import { ImportBanner } from "@/features/browser-import/components/import-banner";
 
 /**
  * App shell for every authenticated-style page.
@@ -15,6 +16,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-6 lg:px-8 lg:py-8">
+          <ImportBanner />
           {children}
         </main>
       </div>

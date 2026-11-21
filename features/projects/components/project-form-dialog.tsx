@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Plus, X } from "lucide-react";
+import { useState, useTransition, type FormEvent } from "react";
+import { Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,8 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, fieldA11y } from "@/components/shared/form-field";
+import { InlineAlert } from "@/components/shared/inline-alert";
+import type { ActionResult } from "@/lib/action-result";
 import { newId } from "@/lib/guards";
-import { PROJECT_LIMITS, validateProject, type ProjectErrors, type ProjectFormValues, type ProjectInput } from "../lib/validation";
+import { PROJECT_LIMITS, validateProject, type ProjectErrors, type ProjectFormValues } from "../lib/validation";
 import { projectStatuses, type Project, type ProjectStatus } from "../types";
 
 interface ProjectFormDialogProps {
@@ -18,9 +20,10 @@ interface ProjectFormDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Present when editing; absent when creating. */
   project?: Project;
-  /** Names of the *other* projects, for the uniqueness check. */
+  /** Names of the *other* projects, for instant client-side uniqueness feedback. */
   otherNames: string[];
-  onSave: (input: ProjectInput) => void;
+  /** Calls a Server Action, which validates again (the client can't be trusted). */
+  onSave: (values: ProjectFormValues) => Promise<ActionResult<ProjectErrors>>;
 }
 
 /**
@@ -39,10 +42,8 @@ export function ProjectFormDialog({ open, onOpenChange, project, otherNames, onS
           project={project}
           otherNames={otherNames}
           onCancel={() => onOpenChange(false)}
-          onSave={(input) => {
-            onSave(input);
-            onOpenChange(false);
-          }}
+          onSave={onSave}
+          onSaved={() => onOpenChange(false)}
         />
       </DialogContent>
     </Dialog>
@@ -62,14 +63,17 @@ function toFormValues(project?: Project): ProjectFormValues {
 interface ProjectFormProps {
   project?: Project;
   otherNames: string[];
-  onSave: (input: ProjectInput) => void;
+  onSave: (values: ProjectFormValues) => Promise<ActionResult<ProjectErrors>>;
+  onSaved: () => void;
   onCancel: () => void;
 }
 
-function ProjectForm({ project, otherNames, onSave, onCancel }: ProjectFormProps) {
+function ProjectForm({ project, otherNames, onSave, onSaved, onCancel }: ProjectFormProps) {
   const [values, setValues] = useState(() => toFormValues(project));
   const [errors, setErrors] = useState<ProjectErrors>({});
   const [newTask, setNewTask] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
   function set<K extends keyof ProjectFormValues>(key: K, value: ProjectFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }));
@@ -86,13 +90,21 @@ function ProjectForm({ project, otherNames, onSave, onCancel }: ProjectFormProps
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const result = validateProject(values, otherNames);
-    if (result.ok) onSave(result.data);
-    else setErrors(result.errors);
+    // 1. Instant feedback with the shared rules…
+    const check = validateProject(values, otherNames);
+    if (!check.ok) return setErrors(check.errors);
+    // 2. …then the server validates again and saves.
+    setFormError(null);
+    startTransition(async () => {
+      const result = await onSave(values);
+      if (result.ok) return onSaved();
+      if (result.fieldErrors) setErrors(result.fieldErrors);
+      if (result.message) setFormError(result.message);
+    });
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-4">
+    <form onSubmit={handleSubmit} noValidate aria-busy={pending} className="grid gap-4">
       <FormField id="project-name" label="Name" error={errors.name}>
         <Input
           {...fieldA11y("project-name", errors.name)}
@@ -188,11 +200,14 @@ function ProjectForm({ project, otherNames, onSave, onCancel }: ProjectFormProps
         </div>
       </FormField>
 
+      <InlineAlert message={formError} onDismiss={() => setFormError(null)} />
+
       <DialogFooter className="pt-2">
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={pending}>
           Cancel
         </Button>
-        <Button type="submit" size="sm">
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending && <Loader2 className="animate-spin" />}
           {project ? "Save changes" : "Create project"}
         </Button>
       </DialogFooter>

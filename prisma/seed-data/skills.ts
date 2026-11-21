@@ -1,5 +1,9 @@
-/** ⚠️ SAMPLE DATA — NOT REAL ⚠️  (replaced by the database in Milestone 3) */
-import type { UserSkill } from "../types";
+/**
+ * DEMO SEED DATA — invented records for the demo user (prisma/seed.ts).
+ * Dates are written relative to SEED_ANCHOR_DATE and shifted to "today"
+ * when the seed runs, so the demo always looks current.
+ */
+import type { UserSkill } from "@/features/skills/types";
 
 export const sampleSkills: UserSkill[] = [
   { id: "s1", name: "TypeScript", category: "Languages", level: 3, target: 4 },

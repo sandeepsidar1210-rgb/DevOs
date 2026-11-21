@@ -35,6 +35,14 @@ export function validateSkill(values: SkillFormValues, existingNames: string[]):
   return { ok: true, data: { ...values, name } };
 }
 
+/** Shape check for Server Action input (untrusted). */
+export function parseSkillFormValues(raw: unknown): SkillFormValues | null {
+  if (!isRecord(raw)) return null;
+  const { name, category, level, target } = raw;
+  if (!isString(name) || !isOneOf(skillCategories, category) || !isOneOf(SKILL_LEVELS, level) || !isOneOf(SKILL_LEVELS, target)) return null;
+  return { name, category, level, target };
+}
+
 export function parseSkill(raw: unknown): UserSkill | null {
   if (!isRecord(raw)) return null;
   const { id, name, category, level, target } = raw;

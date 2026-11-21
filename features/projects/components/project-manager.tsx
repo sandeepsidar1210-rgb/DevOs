@@ -1,11 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { FolderOpen, MoreHorizontal, Pencil, Plus, RotateCcw, SearchX, Trash2 } from "lucide-react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { FolderOpen, MoreHorizontal, Pencil, Plus, SearchX, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,31 +14,50 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
+import { InlineAlert } from "@/components/shared/inline-alert";
 import { ProgressBar } from "@/components/shared/progress-bar";
 import { SearchInput } from "@/components/shared/search-input";
 import { SegmentedControl } from "@/components/shared/segmented-control";
-import { useToday } from "@/hooks/use-today";
+import { useDialogState } from "@/hooks/use-dialog-state";
 import { formatRelativeDay } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { searchProjects } from "../lib/mutations";
 import { projectProgress } from "../lib/progress";
-import { projectActions, useProjects } from "../store/projects-store";
+import { createProjectAction, deleteProjectAction, toggleTaskAction, updateProjectAction } from "../actions";
 import { projectStatuses, type Project, type ProjectStatus as Status } from "../types";
 import { ProjectFormDialog } from "./project-form-dialog";
 import { ProjectStatus, projectStatusStyle } from "./project-status";
 
 type Filter = Status | "All";
 
-/** Which dialog is open. One piece of state instead of several booleans. */
-type DialogState = { type: "none" } | { type: "create" } | { type: "edit"; project: Project } | { type: "delete"; project: Project } | { type: "reset" };
+/** What the open dialog is about. One piece of state instead of several booleans. */
+type DialogTarget = { type: "create" } | { type: "edit"; project: Project } | { type: "delete"; project: Project };
 
-export function ProjectManager() {
-  const { projects, ready } = useProjects();
-  const today = useToday();
+interface ProjectManagerProps {
+  /** Fetched on the server; refreshed automatically after each Server Action. */
+  projects: Project[];
+  /** Today's date (YYYY-MM-DD) from the server, for "Updated 3d ago" labels. */
+  today: string;
+}
+
+type OptimisticAction = { type: "toggleTask"; projectId: string; taskId: string };
+
+/** Apply a change to the local copy immediately, before the server confirms it. */
+function applyOptimistic(projects: Project[], action: OptimisticAction): Project[] {
+  return projects.map((p) =>
+    p.id === action.projectId ? { ...p, tasks: p.tasks.map((t) => (t.id === action.taskId ? { ...t, done: !t.done } : t)) } : p,
+  );
+}
+
+export function ProjectManager({ projects: serverProjects, today }: ProjectManagerProps) {
+  // useOptimistic shows the expected result right away; when the action's
+  // refresh() delivers new server data, React swaps the real data in.
+  const [projects, addOptimistic] = useOptimistic(serverProjects, applyOptimistic);
+  const [, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("All");
-  const [dialog, setDialog] = useState<DialogState>({ type: "none" });
-  const close = () => setDialog({ type: "none" });
+  const dialog = useDialogState<DialogTarget>();
+  const target = dialog.target;
 
   // Search first, then show per-status counts for the search results.
   const searched = useMemo(() => searchProjects(projects, query), [projects, query]);
@@ -53,6 +71,19 @@ export function ProjectManager() {
   );
 
   const otherNames = (exceptId?: string) => projects.filter((p) => p.id !== exceptId).map((p) => p.name);
+
+  function toggleTask(projectId: string, taskId: string) {
+    startTransition(async () => {
+      addOptimistic({ type: "toggleTask", projectId, taskId });
+      const result = await toggleTaskAction(projectId, taskId);
+      if (!result.ok) setError(result.message ?? "Couldn't update the task.");
+    });
+  }
+
+  async function deleteProject(id: string) {
+    const result = await deleteProjectAction(id);
+    if (!result.ok) setError(result.message ?? "Couldn't delete the project.");
+  }
   const isFiltered = query.trim() !== "" || filter !== "All";
 
   return (
@@ -60,37 +91,24 @@ export function ProjectManager() {
       <div className="flex items-center gap-2">
         <SearchInput label="Search projects" placeholder="Search name, description or stack…" value={query} onChange={setQuery} className="min-w-0 flex-1 sm:max-w-xs" />
         <div className="ml-auto flex shrink-0 gap-2">
-          <Button size="sm" onClick={() => setDialog({ type: "create" })}>
+          <Button size="sm" onClick={() => dialog.open({ type: "create" })}>
             <Plus /> New project
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon-sm" aria-label="More project actions">
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setDialog({ type: "reset" })}>
-                <RotateCcw /> Reset to sample data
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
       </div>
+      <InlineAlert message={error} onDismiss={() => setError(null)} />
       <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
         <SegmentedControl size="md" label="Filter by status" options={options} value={filter} onChange={setFilter} />
       </div>
 
-      {!ready ? (
-        <ProjectGridSkeleton />
-      ) : projects.length === 0 ? (
+      {projects.length === 0 ? (
         <Card className="border-dashed shadow-none">
           <EmptyState
             icon={FolderOpen}
             title="No projects yet"
             description="Create your first project to track its stack and tasks."
             action={
-              <Button size="sm" onClick={() => setDialog({ type: "create" })}>
+              <Button size="sm" onClick={() => dialog.open({ type: "create" })}>
                 <Plus /> New project
               </Button>
             }
@@ -125,8 +143,9 @@ export function ProjectManager() {
               <ProjectCard
                 project={p}
                 today={today}
-                onEdit={() => setDialog({ type: "edit", project: p })}
-                onDelete={() => setDialog({ type: "delete", project: p })}
+                onToggleTask={(taskId) => toggleTask(p.id, taskId)}
+                onEdit={() => dialog.open({ type: "edit", project: p })}
+                onDelete={() => dialog.open({ type: "delete", project: p })}
               />
             </li>
           ))}
@@ -134,67 +153,41 @@ export function ProjectManager() {
       )}
 
       <ProjectFormDialog
-        open={dialog.type === "create" || dialog.type === "edit"}
-        onOpenChange={(open) => !open && close()}
-        project={dialog.type === "edit" ? dialog.project : undefined}
-        otherNames={otherNames(dialog.type === "edit" ? dialog.project.id : undefined)}
-        onSave={(input) => (dialog.type === "edit" ? projectActions.update(dialog.project.id, input) : projectActions.create(input))}
+        open={dialog.isOpen("create") || dialog.isOpen("edit")}
+        onOpenChange={(open) => !open && dialog.close()}
+        project={target?.type === "edit" ? target.project : undefined}
+        otherNames={otherNames(target?.type === "edit" ? target.project.id : undefined)}
+        onSave={(values) => (target?.type === "edit" ? updateProjectAction(target.project.id, values) : createProjectAction(values))}
       />
       <ConfirmDialog
-        open={dialog.type === "delete"}
-        onOpenChange={(open) => !open && close()}
+        open={dialog.isOpen("delete")}
+        onOpenChange={(open) => !open && dialog.close()}
         title="Delete project?"
         description={
-          dialog.type === "delete" && (
+          target?.type === "delete" && (
             <>
-              <span className="font-medium text-foreground">{dialog.project.name}</span> and its {dialog.project.tasks.length} tasks will be removed
-              from this browser. This can&apos;t be undone.
+              <span className="font-medium text-foreground">{target.project.name}</span> and its {target.project.tasks.length} tasks will be
+              permanently deleted. This can&apos;t be undone.
             </>
           )
         }
         confirmLabel="Delete project"
         destructive
-        onConfirm={() => dialog.type === "delete" && projectActions.remove(dialog.project.id)}
-      />
-      <ConfirmDialog
-        open={dialog.type === "reset"}
-        onOpenChange={(open) => !open && close()}
-        title="Reset to sample data?"
-        description="All your project changes in this browser will be replaced with the original sample projects."
-        confirmLabel="Reset projects"
-        destructive
-        onConfirm={projectActions.resetToSample}
+        onConfirm={() => (target?.type === "delete" ? deleteProject(target.project.id) : undefined)}
       />
     </div>
-  );
-}
-
-function ProjectGridSkeleton() {
-  return (
-    <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3" aria-busy="true" aria-label="Loading projects">
-      {Array.from({ length: 4 }, (_, i) => (
-        <li key={i}>
-          <Card className="gap-3 p-5 shadow-none">
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-3 w-3/4" />
-            <Skeleton className="mt-4 h-1.5 w-full" />
-            <Skeleton className="mt-4 h-3 w-2/3" />
-            <Skeleton className="h-3 w-1/2" />
-          </Card>
-        </li>
-      ))}
-    </ul>
   );
 }
 
 interface ProjectCardProps {
   project: Project;
   today: string;
+  onToggleTask: (taskId: string) => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-function ProjectCard({ project: p, today, onEdit, onDelete }: ProjectCardProps) {
+function ProjectCard({ project: p, today, onToggleTask, onEdit, onDelete }: ProjectCardProps) {
   const progress = projectProgress(p);
   const done = p.tasks.filter((t) => t.done).length;
   const upNext = p.tasks.filter((t) => !t.done).slice(0, 3);
@@ -256,7 +249,7 @@ function ProjectCard({ project: p, today, onEdit, onDelete }: ProjectCardProps) 
             {upNext.map((t) => (
               <li key={t.id}>
                 <label className="-mx-1.5 flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-accent/50">
-                  <Checkbox checked={false} onCheckedChange={() => projectActions.toggleTask(p.id, t.id)} aria-label={`Mark "${t.title}" done`} />
+                  <Checkbox checked={false} onCheckedChange={() => onToggleTask(t.id)} aria-label={`Mark "${t.title}" done`} />
                   <span className="truncate">{t.title}</span>
                 </label>
               </li>
@@ -271,7 +264,7 @@ function ProjectCard({ project: p, today, onEdit, onDelete }: ProjectCardProps) 
         )}
       </div>
 
-      <p className={cn("mt-4 text-xs text-subtle-foreground")}>Updated {formatRelativeDay(p.updatedAt, today).toLowerCase()}</p>
+      <p className="mt-4 text-xs text-subtle-foreground">Updated {formatRelativeDay(p.updatedAt, today).toLowerCase()}</p>
     </Card>
   );
 }

@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Award, MessagesSquare, Reply, Send } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/shared/page-header";
 import { SampleDataBadge } from "@/components/shared/sample-data-badge";
 import { StatCard } from "@/components/shared/stat-card";
@@ -8,25 +10,40 @@ import { PipelineBoard } from "@/features/internships/components/pipeline-board"
 import { PrepChecklist } from "@/features/internships/components/prep-checklist";
 import { getApplications, getPrepItems } from "@/features/internships/data/get-internship-data";
 import { responseRate, submitted } from "@/features/internships/lib/pipeline";
-import { IS_SAMPLE_DATA } from "@/lib/sample-data";
+import { getCurrentUserId } from "@/lib/server/current-user";
 
 const appModule = getModule("internships");
 
 export const metadata: Metadata = { title: appModule.title };
 
-export default async function InternshipsPage() {
-  const [applications, prepItems] = await Promise.all([getApplications(), getPrepItems()]);
-  const sent = submitted(applications);
-  const rejected = applications.filter((a) => a.stage === "Rejected").length;
-
+export default function InternshipsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
         title={appModule.title}
         description={appModule.description}
-        actions={IS_SAMPLE_DATA ? <SampleDataBadge /> : null}
+        actions={
+          <SampleDataBadge
+            label="Demo data"
+            description="Seeded demo records in your database (company names are fictional). Managing your own applications arrives in Milestone 6."
+          />
+        }
       />
+      <Suspense fallback={<InternshipsSkeleton />}>
+        <InternshipsContent />
+      </Suspense>
+    </div>
+  );
+}
 
+async function InternshipsContent() {
+  const userId = await getCurrentUserId();
+  const [applications, prepItems] = await Promise.all([getApplications(userId), getPrepItems(userId)]);
+  const sent = submitted(applications);
+  const rejected = applications.filter((a) => a.stage === "Rejected").length;
+
+  return (
+    <div className="space-y-6">
       <section aria-label="Applications summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard label="Applications sent" value={String(sent.length)} change={`${rejected} closed`} icon={Send} />
         <StatCard label="Response rate" value={`${responseRate(applications)}%`} change="Beyond 'Applied'" icon={Reply} />
@@ -53,6 +70,20 @@ export default async function InternshipsPage() {
       </section>
 
       <PrepChecklist items={prepItems} />
+    </div>
+  );
+}
+
+function InternshipsSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Loading internship prep">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-[106px] rounded-xl" />
+        ))}
+      </div>
+      <Skeleton className="h-72 rounded-xl" />
+      <Skeleton className="h-64 rounded-xl" />
     </div>
   );
 }

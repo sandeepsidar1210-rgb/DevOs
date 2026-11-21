@@ -7,8 +7,8 @@ Each milestone ends with: `npm run lint`, `npm run build`, a browser check, and 
 | 1 | **Dashboard Foundation** | Dark design system, app shell (sidebar + top bar), dashboard widgets on labelled sample data. Frontend only. | ✅ Done |
 | 2 | **Module shells & shared UI** | Real page layouts for all 8 modules, command palette, shared table/filter/empty-state pieces, error & 404 pages, first unit tests. | ✅ Done |
 | 2b | **Projects & Skills CRUD (localStorage)** | Create/edit/delete, search and persistence for Projects and Skills, as a bridge until the database exists. | ✅ Done |
-| 3 | **Database** | PostgreSQL + Prisma schema (see ARCHITECTURE §5), migrations, seed script, data-access layer replacing sample data **and the localStorage stores** (with a one-time import of browser data). | ⏳ Next |
-| 4 | **Authentication** | Better Auth (email + GitHub OAuth), protected routes, per-user data scoping. | Planned |
+| 3 | **Database** | PostgreSQL + Prisma schema (see ARCHITECTURE §5), migrations, seed script, data-access layer replacing sample data **and the localStorage stores** (with a one-time import of browser data). | ✅ Done |
+| 4 | **Authentication** | Better Auth (email + GitHub OAuth), protected routes, per-user data scoping. Replaces the demo user in `lib/server/current-user.ts`. | ⏳ Next (awaiting approval) |
 | 5 | **Goals, Projects, DSA** | CRUD with Server Actions + Zod validation; dashboard reads live data. | Planned |
 | 6 | **Skills & Internship Prep** | Skill levels/evidence, application pipeline board. | Planned |
 | 7 | **GitHub Analytics** | OAuth token use, background sync, contribution heatmap, language stats. | Planned |
@@ -77,3 +77,11 @@ See [`milestones/02-module-shells.md`](./milestones/02-module-shells.md).
 Added after a verification pass showed Projects and Skills were read-only. Both modules now support create, edit and delete, search/filters (Projects), level updates and progress tracking (Skills), all persisted in localStorage. The persistence sits behind one store file per feature, so Milestone 3 replaces it without touching the UI.
 
 See [`milestones/02b-local-persistence.md`](./milestones/02b-local-persistence.md) for the full test matrix and remaining limitations.
+
+---
+
+## Milestone 3 — Database (PostgreSQL + Prisma)
+
+PostgreSQL on Neon through Prisma 7. Every module except Reports reads from the database; Projects, Skills and today's goals write through validated, user-scoped Server Actions. Dashboard numbers are computed from real rows. localStorage was removed, with a one-time import for Milestone 2b browser data. Until Milestone 4 all requests use one seeded demo user.
+
+See [`milestones/03-database.md`](./milestones/03-database.md) for the verification log, file tour and remaining limitations, and [`DATABASE-SETUP.md`](./DATABASE-SETUP.md) for setup.

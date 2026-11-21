@@ -1,5 +1,9 @@
-/** ⚠️ SAMPLE DATA — NOT REAL ⚠️  (replaced by the database in Milestone 3) */
-import type { Project } from "../types";
+/**
+ * DEMO SEED DATA — invented records for the demo user (prisma/seed.ts).
+ * Dates are written relative to SEED_ANCHOR_DATE and shifted to "today"
+ * when the seed runs, so the demo always looks current.
+ */
+import type { Project } from "@/features/projects/types";
 
 const t = (id: string, title: string, done: boolean) => ({ id, title, done });
 
