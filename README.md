@@ -2,7 +2,7 @@
 
 A personal command center for software developers: coding activity, GitHub contributions, DSA progress, projects, skills, learning goals and internship prep — with AI-powered insights later on.
 
-> **Status:** Milestone 1 (Dashboard Foundation) complete. The dashboard runs on clearly labelled **sample data**; there is no auth, database or external API yet.
+> **Status:** Milestone 2 (Module Shells & Shared UI) complete. All modules have their real layouts; pages run on clearly labelled **sample data**. GitHub and the AI mentor show "not connected yet" states. There is no auth, database or external API yet.
 
 ## Stack
 
@@ -15,6 +15,7 @@ Coming later: PostgreSQL + Prisma, Better Auth, GitHub REST API, Claude API.
 npm install
 npm run dev      # http://localhost:3000
 npm run lint
+npm test         # Vitest unit tests
 npm run build
 ```
 
@@ -25,7 +26,8 @@ app/                routes only — (app)/ is the route group with the sidebar s
 components/ui/      shadcn/ui primitives
 components/layout/  sidebar, top bar, menus
 components/shared/  DevOS building blocks (SectionCard, StatCard…)
-features/<module>/  components, data access and types per module
+features/<module>/  components, data access, pure logic (+ tests) and types per module
+hooks/              reusable React hooks
 config/             module/navigation config
 lib/                helpers (cn, formatters)
 docs/               architecture, roadmap, milestone notes
@@ -35,4 +37,5 @@ docs/               architecture, roadmap, milestone notes
 
 - [Architecture & planning](docs/ARCHITECTURE.md) — structure, system design, modules, DB design, security, challenges
 - [Roadmap](docs/ROADMAP.md) — milestones and status
-- [Milestone 1 notes](docs/milestones/01-dashboard-foundation.md) — what was built and why
+- [Milestone 1 notes](docs/milestones/01-dashboard-foundation.md) — dashboard foundation
+- [Milestone 2 notes](docs/milestones/02-module-shells.md) — module pages, command palette, tests

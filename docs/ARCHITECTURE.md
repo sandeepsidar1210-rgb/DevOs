@@ -1,7 +1,7 @@
 # DevOS — Architecture & Planning
 
 > Living document. Updated at the end of every milestone.
-> Last updated: Milestone 1 (Dashboard Foundation).
+> Last updated: Milestone 2 (Module Shells & Shared UI).
 
 ---
 
@@ -34,20 +34,25 @@ devos/
 ├─ app/                         # Routing only: layouts, pages, loading/error files
 │  ├─ layout.tsx                # Root: <html>, fonts, global providers
 │  ├─ globals.css               # Design tokens (Tailwind v4 @theme)
+│  ├─ not-found.tsx             # Root 404
 │  └─ (app)/                    # Route group: everything inside the app shell
 │     ├─ layout.tsx             # Sidebar + top bar
+│     ├─ error.tsx              # Error boundary for all shell pages
 │     ├─ page.tsx               # "/" → Dashboard
-│     ├─ github/page.tsx        # Module routes (placeholders until built)
+│     ├─ dsa/page.tsx           # One folder per module route
 │     └─ ...
 ├─ components/
 │  ├─ ui/                       # shadcn/ui primitives (Button, Card, Badge…) — generic, no app logic
 │  ├─ layout/                   # App shell pieces: Sidebar, Topbar, MobileNav
-│  └─ shared/                   # App-wide composites: PageHeader, StatCard, SectionCard, EmptyState
-├─ features/                    # One folder per product module
-│  └─ dashboard/
+│  ├─ layout/                   # (also: command palette, user menu)
+│  └─ shared/                   # App-wide composites: PageHeader, StatCard, SectionCard, EmptyState, SegmentedControl…
+├─ features/                    # One folder per product module (dashboard, dsa, projects, skills, internships, reports)
+│  └─ dsa/
 │     ├─ components/            # Widgets used only by this module
-│     ├─ data/                  # Sample data now → data-access functions later
+│     ├─ data/                  # get-*.ts data access (+ sample-data.ts until M3)
+│     ├─ lib/                   # Pure logic: filters, stats (+ *.test.ts next to it)
 │     └─ types.ts               # Domain types for this module
+├─ hooks/                       # Reusable React hooks (useIsMac)
 ├─ config/                      # Static app config: navigation, site metadata
 ├─ lib/                         # Framework-agnostic helpers (cn(), formatters)
 │  └─ server/                   # (later) db client, auth, API clients — server-only
@@ -57,6 +62,7 @@ devos/
 
 **Why this shape?**
 
+- **Features may import each other's `data/`, `lib/` and `types`** (the dashboard reads DSA and project data), but never each other's internals beyond that. This keeps one source of truth per domain.
 - `app/` stays thin. Route files compose feature components; they don't contain business logic. This makes it easy to see "what URL renders what".
 - **Feature folders** (`features/<module>`) keep everything about one module together. When we build the DSA tracker we touch `features/dsa/` and one route file, not ten scattered folders.
 - **Three component layers** with a one-way dependency rule: `ui` ← `shared` ← `features`. A `ui/` component never imports from `features/`. This keeps primitives reusable and prevents circular imports.
@@ -147,9 +153,12 @@ Notes on key decisions:
 **Layer 2 — `components/shared/`.** DevOS-specific building blocks reused across modules:
 
 - `PageHeader` — title, description, actions.
+- `EmptyState` — icon, title, description, action; used for no-results, not-connected and error states.
+- `SegmentedControl<T>` — typed single-choice toggle (ranges, filters).
+- `SearchInput` — input with search icon and an accessible label.
 - `SectionCard` — Card with a consistent header (title, description, optional action) used by every widget.
 - `StatCard` — label, value, delta, icon.
-- `ProgressBar`, `SampleDataBadge`, `EmptyState`.
+- `ProgressBar`, `SampleDataBadge`.
 
 **Layer 3 — `features/*/components/`.** Widgets that know about a domain (e.g. `CodingActivityChart`).
 
@@ -188,4 +197,5 @@ See [`ROADMAP.md`](./ROADMAP.md).
 | **Time zones** for streaks and "today". | Store timestamps in UTC; store the user's IANA time zone; compute day buckets in that zone. |
 | **AI cost & latency.** | Stream responses, cache weekly insights, cap tokens, run on demand rather than on every page view. |
 | **Keeping sample data honest.** | All sample data lives in `features/*/data/sample-*.ts`, is typed with the real domain types, and the UI shows a visible "Sample data" badge until real data replaces it. |
-| **Scope creep.** | Strict milestones; each ends with lint + build + browser check + doc update. |
+| **Scope creep.** | Strict milestones; each ends with lint + tests + build + browser check + doc update. |
+| **Tooling surprises** (shadcn CLI resolving `@/lib/utils` to an npm package called `cn`). | After every `shadcn add`: `grep -rn 'from "cn"' components/ui` must print nothing, and `cn` must not appear in `package.json`. |

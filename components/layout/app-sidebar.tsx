@@ -61,9 +61,9 @@ export function AppSidebar({ onNavigate }: AppSidebarProps) {
                           aria-hidden
                         />
                         <span className="truncate">{m.title}</span>
-                        {m.milestone > 1 && (
+                        {m.badge && (
                           <span className="ml-auto rounded-sm border px-1 font-mono text-[10px] text-subtle-foreground">
-                            Soon
+                            {m.badge}
                           </span>
                         )}
                       </Link>

@@ -6,7 +6,8 @@ import { OverviewStats } from "@/features/dashboard/components/overview-stats";
 import { RecentProjects } from "@/features/dashboard/components/recent-projects";
 import { TodaysGoals } from "@/features/dashboard/components/todays-goals";
 import { WeeklyProgress } from "@/features/dashboard/components/weekly-progress";
-import { getDashboardData, isUsingSampleData } from "@/features/dashboard/data/get-dashboard-data";
+import { getDashboardData } from "@/features/dashboard/data/get-dashboard-data";
+import { IS_SAMPLE_DATA } from "@/lib/sample-data";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -22,7 +23,7 @@ export default async function DashboardPage() {
       <PageHeader
         title="Dashboard"
         description="Your coding activity, goals and progress at a glance."
-        actions={isUsingSampleData ? <SampleDataBadge /> : null}
+        actions={IS_SAMPLE_DATA ? <SampleDataBadge /> : null}
       />
 
       <OverviewStats stats={data.stats} />

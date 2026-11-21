@@ -11,8 +11,8 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { SectionCard } from "@/components/shared/section-card";
+import { SegmentedControl } from "@/components/shared/segmented-control";
 import { formatMinutes, formatShortDate, formatWeekday } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import type { ActivityDay } from "../types";
 
 // Maps each data key to a label and a design-token colour.
@@ -50,24 +50,7 @@ export function CodingActivityChart({ data }: { data: ActivityDay[] }) {
           <span className="font-mono tabular-nums">{formatMinutes(dailyAverage)}</span> daily avg
         </>
       }
-      action={
-        <div role="group" aria-label="Date range" className="flex rounded-md border p-0.5">
-          {ranges.map((r) => (
-            <button
-              key={r.value}
-              type="button"
-              onClick={() => setRange(r.value)}
-              aria-pressed={range === r.value}
-              className={cn(
-                "rounded-[5px] px-2 py-0.5 font-mono text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                range === r.value ? "bg-accent text-foreground" : "text-subtle-foreground hover:text-foreground",
-              )}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
-      }
+      action={<SegmentedControl options={ranges} value={range} onChange={setRange} label="Date range" />}
     >
       <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
         <BarChart data={visible} margin={{ left: -16, right: 4, top: 4 }} barCategoryGap={range === 7 ? "30%" : "22%"}>

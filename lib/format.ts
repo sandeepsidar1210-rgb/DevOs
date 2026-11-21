@@ -5,11 +5,20 @@
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Whole calendar days from `iso` to `reference` (positive when `iso` is earlier). */
+export function daysBetween(iso: string, reference: string): number {
+  return Math.round((Date.parse(reference.slice(0, 10)) - Date.parse(iso.slice(0, 10))) / DAY_MS);
+}
+
+/** True when `iso` falls within the `days` calendar days ending on `reference` (inclusive). */
+export function isWithinLastDays(iso: string, reference: string, days: number): boolean {
+  const diff = daysBetween(iso, reference);
+  return diff >= 0 && diff < days;
+}
+
 /** "Today", "Yesterday", "3d ago", "2w ago" relative to `reference`. */
 export function formatRelativeDay(iso: string, reference: string): string {
-  const days = Math.floor(
-    (Date.parse(reference.slice(0, 10)) - Date.parse(iso.slice(0, 10))) / DAY_MS,
-  );
+  const days = daysBetween(iso, reference);
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 7) return `${days}d ago`;

@@ -4,17 +4,20 @@
  * the database exists (Milestone 3). Nothing here comes from GitHub, a DB
  * or any API. The UI shows a "Sample data" badge while this file is used.
  */
-import type { DashboardData } from "../types";
+import type { ActivityDay, DailyGoal, WeeklyTarget } from "../types";
 
-export const sampleDashboardData: DashboardData = {
-  referenceDate: "2026-11-21",
+/** Dashboard-only sample values. DSA and project numbers come from those modules. */
+export interface DashboardSampleData {
+  codingTime: { value: string; change: string };
+  streak: { current: number; best: number };
+  activity: ActivityDay[];
+  goals: DailyGoal[];
+  weeklyTargets: WeeklyTarget[];
+}
 
-  stats: [
-    { id: "codingTime", label: "Coding time", value: "18.5h", change: "+12% vs last week", trend: "up" },
-    { id: "dsaSolved", label: "DSA solved", value: "142", change: "+9 this week", trend: "up" },
-    { id: "activeProjects", label: "Active projects", value: "4", change: "1 shipping soon", trend: "neutral" },
-    { id: "streak", label: "Current streak", value: "12 days", change: "Best: 21 days", trend: "neutral" },
-  ],
+export const sampleDashboardData: DashboardSampleData = {
+  codingTime: { value: "18.5h", change: "+12% vs last week" },
+  streak: { current: 12, best: 21 },
 
   // Minutes per day for the last 14 days, oldest first.
   activity: [
@@ -42,48 +45,8 @@ export const sampleDashboardData: DashboardData = {
     { id: "g5", title: "Update resume project section", category: "Career", completed: false },
   ],
 
-  projects: [
-    {
-      id: "p1",
-      name: "DevOS",
-      description: "Personal developer command center",
-      status: "In progress",
-      stack: ["Next.js", "TypeScript", "Prisma"],
-      progress: 18,
-      updatedAt: "2026-11-21T09:30:00Z",
-    },
-    {
-      id: "p2",
-      name: "Campus Events API",
-      description: "REST API for college event registrations",
-      status: "Shipping",
-      stack: ["Node.js", "Express", "PostgreSQL"],
-      progress: 86,
-      updatedAt: "2026-11-20T17:10:00Z",
-    },
-    {
-      id: "p3",
-      name: "Algo Visualizer",
-      description: "Step-through visualisations of sorting algorithms",
-      status: "In progress",
-      stack: ["React", "Canvas"],
-      progress: 54,
-      updatedAt: "2026-11-18T12:00:00Z",
-    },
-    {
-      id: "p4",
-      name: "Expense Splitter",
-      description: "Split shared expenses with friends",
-      status: "Paused",
-      stack: ["React Native", "Firebase"],
-      progress: 40,
-      updatedAt: "2026-11-09T08:45:00Z",
-    },
-  ],
-
   weeklyTargets: [
     { id: "w1", label: "Coding hours", current: 18.5, target: 20, unit: "h" },
-    { id: "w2", label: "DSA problems", current: 9, target: 15, unit: "" },
     { id: "w3", label: "Project tasks shipped", current: 7, target: 8, unit: "" },
     { id: "w4", label: "Learning sessions", current: 3, target: 3, unit: "" },
   ],

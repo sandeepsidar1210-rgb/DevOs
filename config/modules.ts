@@ -24,7 +24,11 @@ export interface AppModule {
   icon: LucideIcon;
   group: ModuleGroup;
   description: string;
-  /** Roadmap milestone in which the module becomes functional. */
+  /** Extra search terms for the command palette. */
+  keywords: string[];
+  /** Small label next to the sidebar link (e.g. "Soon"). */
+  badge?: string;
+  /** Roadmap milestone in which the module is backed by real data. */
   milestone: number;
   plannedFeatures: string[];
 }
@@ -32,6 +36,7 @@ export interface AppModule {
 export const appModules: AppModule[] = [
   {
     id: "dashboard",
+    keywords: ["home", "overview"],
     title: "Dashboard",
     href: "/",
     icon: LayoutDashboard,
@@ -42,6 +47,8 @@ export const appModules: AppModule[] = [
   },
   {
     id: "github",
+    keywords: ["git", "repos", "commits", "contributions"],
+    badge: "Soon",
     title: "GitHub Analytics",
     href: "/github",
     icon: GitBranch,
@@ -57,6 +64,7 @@ export const appModules: AppModule[] = [
   },
   {
     id: "dsa",
+    keywords: ["leetcode", "algorithms", "problems", "data structures"],
     title: "DSA Tracker",
     href: "/dsa",
     icon: Code2,
@@ -71,6 +79,7 @@ export const appModules: AppModule[] = [
   },
   {
     id: "projects",
+    keywords: ["tasks", "portfolio"],
     title: "Projects",
     href: "/projects",
     icon: FolderKanban,
@@ -85,11 +94,12 @@ export const appModules: AppModule[] = [
   },
   {
     id: "skills",
+    keywords: ["learning", "technologies"],
     title: "Skills",
     href: "/skills",
     icon: Sparkles,
     group: "Track",
-    description: "Track skill levels and the evidence behind them.",
+    description: "Track skill levels against your targets.",
     milestone: 6,
     plannedFeatures: [
       "Self-assessed levels with target levels",
@@ -99,6 +109,8 @@ export const appModules: AppModule[] = [
   },
   {
     id: "mentor",
+    keywords: ["ai", "claude", "chat", "advice"],
+    badge: "Soon",
     title: "AI Mentor",
     href: "/mentor",
     icon: Bot,
@@ -113,6 +125,7 @@ export const appModules: AppModule[] = [
   },
   {
     id: "internships",
+    keywords: ["jobs", "applications", "interviews", "career"],
     title: "Internship Prep",
     href: "/internships",
     icon: Briefcase,
@@ -127,6 +140,7 @@ export const appModules: AppModule[] = [
   },
   {
     id: "reports",
+    keywords: ["analytics", "productivity", "weekly", "monthly"],
     title: "Reports",
     href: "/reports",
     icon: BarChart3,

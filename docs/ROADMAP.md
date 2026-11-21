@@ -5,8 +5,8 @@ Each milestone ends with: `npm run lint`, `npm run build`, a browser check, and 
 | # | Milestone | Scope | Status |
 | --- | --- | --- | --- |
 | 1 | **Dashboard Foundation** | Dark design system, app shell (sidebar + top bar), dashboard widgets on labelled sample data. Frontend only. | ✅ Done |
-| 2 | **Module shells & shared UI** | Real page layouts for all 8 modules with empty states; shared table, form and dialog primitives. | ⏳ Next |
-| 3 | **Database** | PostgreSQL + Prisma schema (see ARCHITECTURE §5), migrations, seed script, data-access layer replacing sample data. | Planned |
+| 2 | **Module shells & shared UI** | Real page layouts for all 8 modules, command palette, shared table/filter/empty-state pieces, error & 404 pages, first unit tests. | ✅ Done |
+| 3 | **Database** | PostgreSQL + Prisma schema (see ARCHITECTURE §5), migrations, seed script, data-access layer replacing sample data. | ⏳ Next |
 | 4 | **Authentication** | Better Auth (email + GitHub OAuth), protected routes, per-user data scoping. | Planned |
 | 5 | **Goals, Projects, DSA** | CRUD with Server Actions + Zod validation; dashboard reads live data. | Planned |
 | 6 | **Skills & Internship Prep** | Skill levels/evidence, application pipeline board. | Planned |
@@ -42,3 +42,29 @@ Each milestone ends with: `npm run lint`, `npm run build`, a browser check, and 
 ### What was built (Milestone 1 notes)
 
 See [`milestones/01-dashboard-foundation.md`](./milestones/01-dashboard-foundation.md).
+
+---
+
+## Milestone 2 — Module shells & shared UI
+
+**Goal:** every module has its real page layout, so Milestones 3–9 only have to swap sample data for real data and add mutations.
+
+**In scope**
+
+- Command palette (`Ctrl K` / `⌘K`) that actually navigates between modules.
+- Shared pieces: `EmptyState`, `SegmentedControl`, a styled table, search input.
+- Module pages built on typed, labelled sample data with real client-side filtering:
+  - **DSA Tracker** — stats, difficulty split, topic coverage, filterable problem log.
+  - **Projects** — status filter, project cards with tasks progress.
+  - **Skills** — skills grouped by category with current vs target level.
+  - **Internship Prep** — application pipeline board by stage, prep checklist.
+  - **Reports** — weekly/monthly summary with trend charts.
+- **GitHub Analytics** and **AI Mentor** get designed "not connected yet" states instead of sample data — showing fake GitHub stats or fake AI answers would look like a real integration.
+- `error.tsx` (in-shell) and a root `not-found.tsx`.
+- Vitest with unit tests for pure helpers (formatters, filters, aggregations).
+
+**Deliberately moved out:** dialogs and form primitives move to Milestone 5, where the first real create/edit flows need them. Building forms that can't save would be throwaway work.
+
+**Done when:** lint, `tsc`, tests and build pass; every route checked in the browser at desktop and mobile widths; docs updated.
+
+See [`milestones/02-module-shells.md`](./milestones/02-module-shells.md).

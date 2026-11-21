@@ -1,3 +1,5 @@
+import type { Project } from "@/features/projects/types";
+
 /**
  * Domain types for the dashboard.
  * These describe the shape the UI needs. In Milestone 3 the data-access
@@ -32,20 +34,6 @@ export interface DailyGoal {
   completed: boolean;
 }
 
-export type ProjectStatus = "Planning" | "In progress" | "Shipping" | "Paused";
-
-export interface ProjectSummary {
-  id: string;
-  name: string;
-  description: string;
-  status: ProjectStatus;
-  stack: string[];
-  /** 0–100 */
-  progress: number;
-  /** ISO datetime of last activity. */
-  updatedAt: string;
-}
-
 export interface WeeklyTarget {
   id: string;
   label: string;
@@ -60,6 +48,7 @@ export interface DashboardData {
   stats: OverviewStat[];
   activity: ActivityDay[];
   goals: DailyGoal[];
-  projects: ProjectSummary[];
+  /** Most recently active projects (from the Projects module). */
+  projects: Project[];
   weeklyTargets: WeeklyTarget[];
 }
