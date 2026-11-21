@@ -2,7 +2,7 @@
 
 A personal command center for software developers: coding activity, GitHub contributions, DSA progress, projects, skills, learning goals and internship prep — with AI-powered insights later on.
 
-> **Status:** Milestone 2 (Module Shells & Shared UI) complete. All modules have their real layouts; pages run on clearly labelled **sample data**. GitHub and the AI mentor show "not connected yet" states. There is no auth, database or external API yet.
+> **Status:** Milestone 2b complete. **Projects and Skills are fully functional** (create, edit, delete, search, progress) with data **saved in your browser (localStorage)** until the database arrives in Milestone 3. Other modules run on clearly labelled sample data; GitHub and the AI mentor show "not connected yet" states. No auth, database or external API yet.
 
 ## Stack
 
@@ -39,3 +39,4 @@ docs/               architecture, roadmap, milestone notes
 - [Roadmap](docs/ROADMAP.md) — milestones and status
 - [Milestone 1 notes](docs/milestones/01-dashboard-foundation.md) — dashboard foundation
 - [Milestone 2 notes](docs/milestones/02-module-shells.md) — module pages, command palette, tests
+- [Milestone 2b notes](docs/milestones/02b-local-persistence.md) — Projects & Skills CRUD, test matrix, limitations

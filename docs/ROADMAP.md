@@ -6,7 +6,8 @@ Each milestone ends with: `npm run lint`, `npm run build`, a browser check, and 
 | --- | --- | --- | --- |
 | 1 | **Dashboard Foundation** | Dark design system, app shell (sidebar + top bar), dashboard widgets on labelled sample data. Frontend only. | ✅ Done |
 | 2 | **Module shells & shared UI** | Real page layouts for all 8 modules, command palette, shared table/filter/empty-state pieces, error & 404 pages, first unit tests. | ✅ Done |
-| 3 | **Database** | PostgreSQL + Prisma schema (see ARCHITECTURE §5), migrations, seed script, data-access layer replacing sample data. | ⏳ Next |
+| 2b | **Projects & Skills CRUD (localStorage)** | Create/edit/delete, search and persistence for Projects and Skills, as a bridge until the database exists. | ✅ Done |
+| 3 | **Database** | PostgreSQL + Prisma schema (see ARCHITECTURE §5), migrations, seed script, data-access layer replacing sample data **and the localStorage stores** (with a one-time import of browser data). | ⏳ Next |
 | 4 | **Authentication** | Better Auth (email + GitHub OAuth), protected routes, per-user data scoping. | Planned |
 | 5 | **Goals, Projects, DSA** | CRUD with Server Actions + Zod validation; dashboard reads live data. | Planned |
 | 6 | **Skills & Internship Prep** | Skill levels/evidence, application pipeline board. | Planned |
@@ -63,8 +64,16 @@ See [`milestones/01-dashboard-foundation.md`](./milestones/01-dashboard-foundati
 - `error.tsx` (in-shell) and a root `not-found.tsx`.
 - Vitest with unit tests for pure helpers (formatters, filters, aggregations).
 
-**Deliberately moved out:** dialogs and form primitives move to Milestone 5, where the first real create/edit flows need them. Building forms that can't save would be throwaway work.
+**Deliberately moved out:** dialogs and form primitives were planned for Milestone 5. *Update:* they arrived early in Milestone 2b, when Projects and Skills got real create/edit flows backed by localStorage.
 
 **Done when:** lint, `tsc`, tests and build pass; every route checked in the browser at desktop and mobile widths; docs updated.
 
 See [`milestones/02-module-shells.md`](./milestones/02-module-shells.md).
+
+---
+
+## Milestone 2b — Projects & Skills CRUD (localStorage)
+
+Added after a verification pass showed Projects and Skills were read-only. Both modules now support create, edit and delete, search/filters (Projects), level updates and progress tracking (Skills), all persisted in localStorage. The persistence sits behind one store file per feature, so Milestone 3 replaces it without touching the UI.
+
+See [`milestones/02b-local-persistence.md`](./milestones/02b-local-persistence.md) for the full test matrix and remaining limitations.

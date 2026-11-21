@@ -1,5 +1,3 @@
-import type { Project } from "@/features/projects/types";
-
 /**
  * Domain types for the dashboard.
  * These describe the shape the UI needs. In Milestone 3 the data-access
@@ -8,7 +6,7 @@ import type { Project } from "@/features/projects/types";
  */
 
 export interface OverviewStat {
-  id: "codingTime" | "dsaSolved" | "activeProjects" | "streak";
+  id: "codingTime" | "dsaSolved" | "streak";
   label: string;
   value: string;
   /** Short context line, e.g. "+12% vs last week". */
@@ -48,7 +46,5 @@ export interface DashboardData {
   stats: OverviewStat[];
   activity: ActivityDay[];
   goals: DailyGoal[];
-  /** Most recently active projects (from the Projects module). */
-  projects: Project[];
   weeklyTargets: WeeklyTarget[];
 }

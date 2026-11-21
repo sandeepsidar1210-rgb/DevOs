@@ -10,7 +10,7 @@ export const sampleProjects: Project[] = [
     description: "Personal developer command center",
     status: "In progress",
     stack: ["Next.js", "TypeScript", "Prisma"],
-    updatedAt: "2026-11-21T09:30:00Z",
+    updatedAt: "2026-11-21T04:30:00Z",
     tasks: [
       t("p1t1", "Dashboard layout", true),
       t("p1t2", "Module page shells", true),

@@ -1,7 +1,7 @@
 # DevOS — Architecture & Planning
 
 > Living document. Updated at the end of every milestone.
-> Last updated: Milestone 2 (Module Shells & Shared UI).
+> Last updated: Milestone 2b (Projects & Skills CRUD on localStorage).
 
 ---
 
@@ -50,7 +50,8 @@ devos/
 │  └─ dsa/
 │     ├─ components/            # Widgets used only by this module
 │     ├─ data/                  # get-*.ts data access (+ sample-data.ts until M3)
-│     ├─ lib/                   # Pure logic: filters, stats (+ *.test.ts next to it)
+│     ├─ lib/                   # Pure logic: filters, stats, validation, mutations (+ *.test.ts)
+│     ├─ store/                 # (projects, skills) client-side persistence until M3
 │     └─ types.ts               # Domain types for this module
 ├─ hooks/                       # Reusable React hooks (useIsMac)
 ├─ config/                      # Static app config: navigation, site metadata
@@ -93,7 +94,9 @@ devos/
 Principles:
 
 1. **Server-first.** Data is read in Server Components and passed down as plain props. Client Components receive serialisable data only.
-2. **One data-access layer.** UI never calls Prisma or `fetch` directly; it calls functions like `getDashboardOverview(userId)`. Today those return sample data; later they query the DB — the components don't change.
+2. **One data-access layer.** UI never calls Prisma or `fetch` directly; it calls functions like `getDashboardData()` or a feature store's actions (`projectActions.create(...)`). Today those return sample data or use localStorage; later they query the DB — the components don't change.
+
+   **Interim persistence (Milestone 2b):** Projects and Skills are stored in the browser via `lib/local-store.ts` (versioned, validated on read, synced across tabs). Each feature has exactly one store file (`features/<module>/store/*-store.ts`). In Milestone 3 those stores are replaced by Server Actions + Prisma, with a one-time import of existing browser data.
 3. **Mutations via Server Actions**, validated with a schema (Zod, added when we first need it) and always re-checking the session.
 4. **External APIs are synced, not called per page view.** GitHub data is fetched in the background and stored, so the dashboard reads from our DB (fast, rate-limit friendly).
 5. **AI is an enhancement.** The Claude mentor reads a summary of the user's own data and produces suggestions; the app works fully without it.
@@ -184,6 +187,7 @@ See [`ROADMAP.md`](./ROADMAP.md).
 - **AI safety**: we send Claude only the summary data needed, apply per-user rate limits and cost caps, and treat model output as untrusted text (rendered as plain text/markdown, never as HTML).
 - **Headers**: CSP and security headers before deployment; cookies `httpOnly`, `secure`, `sameSite=lax` (Better Auth defaults).
 - **Dependencies**: keep the list short; `npm audit` before each release.
+- **localStorage (interim)**: readable by any script on the origin and editable by the user, so it holds only non-sensitive personal tracking data, never tokens or credentials. All reads are validated; invalid data is discarded. React escapes rendered text, so stored strings can't inject HTML.
 
 ---
 

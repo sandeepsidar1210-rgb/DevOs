@@ -37,7 +37,7 @@ export default async function DashboardPage() {
 
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          <RecentProjects projects={data.projects} referenceDate={data.referenceDate} />
+          <RecentProjects />
         </div>
         <WeeklyProgress targets={data.weeklyTargets} week={data.activity.slice(-7)} />
       </div>
