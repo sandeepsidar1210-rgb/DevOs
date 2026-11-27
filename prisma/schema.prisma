@@ -21,7 +21,7 @@ datasource db {
 
 // ─────────────────────────────── Users ───────────────────────────────
 
-/// Shape matches what Better Auth expects (Milestone 4 adds Session/Account/Verification).
+/// Shape matches what Better Auth expects. Auth tables are below.
 model User {
   id            String   @id @default(cuid())
   name          String
@@ -31,6 +31,8 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  sessions     Session[]
+  accounts     Account[]
   projects     Project[]
   skills       Skill[]
   dsaAttempts  DsaAttempt[]
@@ -40,6 +42,66 @@ model User {
   activity     ActivityLog[]
 
   @@map("users")
+}
+
+// ─────────────────────── Authentication (Better Auth) ───────────────────────
+// Field names follow Better Auth's core schema (better-auth 1.7). Better Auth
+// reads and writes these tables through the Prisma adapter; app code never
+// touches them directly except to look up the current session.
+
+/// One row per signed-in browser. The cookie holds `token`; deleting the row signs that browser out.
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// One row per sign-in method. providerId "credential" stores a password *hash*;
+/// "github" stores the GitHub user id and (encrypted) OAuth tokens.
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  providerId            String
+  accountId             String
+  password              String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// A GitHub identity can belong to only one DevOS user.
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+/// Short-lived tokens (OAuth state, and later email verification / password reset).
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
 }
 
 // ────────────────────────────── Projects ─────────────────────────────

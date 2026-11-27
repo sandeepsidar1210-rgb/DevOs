@@ -2,16 +2,17 @@
 
 A personal command center for software developers: coding activity, GitHub contributions, DSA progress, projects, skills, learning goals and internship prep — with AI-powered insights later on.
 
-> **Status:** Milestone 3 complete. Data lives in **PostgreSQL (Neon) via Prisma 7**. Projects, Skills and daily goals are fully editable; DSA, Internships and activity show seeded demo data; Reports use sample data until Milestone 8. **No authentication yet** (Milestone 4): everyone acts as one demo user, so don't deploy publicly.
+> **Status:** Milestone 4 complete. **Sign in with email/password or GitHub** (Better Auth); sign-up is limited to an allowlist. Data lives in PostgreSQL (Neon) via Prisma 7 and is scoped per user. Projects, Skills and daily goals are editable; DSA, Internships and activity show demo data; Reports use sample data until Milestone 8.
 
 ## Stack
 
 Next.js 16 (App Router, Cache Components, Server Actions) · React 19 · TypeScript (strict) · Tailwind CSS 4 · shadcn/ui · Recharts · PostgreSQL + Prisma 7.
-Coming later: Better Auth, GitHub REST API, Claude API.
+Better Auth (email/password + GitHub).
+Coming later: GitHub REST API, Claude API.
 
 ## Getting started
 
-First set up the database (about 5 minutes): **[docs/DATABASE-SETUP.md](docs/DATABASE-SETUP.md)**.
+First set up the database (**[docs/DATABASE-SETUP.md](docs/DATABASE-SETUP.md)**) and authentication (**[docs/AUTH-SETUP.md](docs/AUTH-SETUP.md)**).
 
 ```bash
 npm install
@@ -46,4 +47,6 @@ docs/               architecture, roadmap, setup, milestone notes
 - [Milestone 2 notes](docs/milestones/02-module-shells.md) — module pages, command palette, tests
 - [Milestone 2b notes](docs/milestones/02b-local-persistence.md) — Projects & Skills CRUD, test matrix, limitations
 - [Milestone 3 notes](docs/milestones/03-database.md) — PostgreSQL + Prisma, verification log
+- [Milestone 4 notes](docs/milestones/04-authentication.md) — authentication, security properties, verification log
 - [Database setup](docs/DATABASE-SETUP.md) — Neon/Supabase, env vars, commands
+- [Auth setup](docs/AUTH-SETUP.md) — secret, allowlist, GitHub OAuth App

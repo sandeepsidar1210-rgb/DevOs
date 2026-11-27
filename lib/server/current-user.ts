@@ -1,38 +1,44 @@
 import "server-only";
 import { cache } from "react";
-import { connection } from "next/server";
-import { getDb } from "./db";
-import { DEMO_USER_EMAIL } from "./demo-user";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { getAuth } from "./auth";
 
-export class DemoUserNotAllowedError extends Error {
-  constructor() {
-    super(
-      "DevOS has no authentication yet (Milestone 4), so it refuses to serve data in production mode. " +
-        "For local testing of a production build only, set DEVOS_ALLOW_DEMO_USER=true.",
-    );
-  }
+export interface CurrentUser {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
 }
 
 /**
- * The id of the user whose data this request may read and write.
+ * Data Access Layer: the single place that decides who the current user is.
  *
- * TEMPORARY (until Better Auth in Milestone 4): everyone is the seeded demo
- * user. Every data function and Server Action still goes through here and
- * filters by the returned id, so switching to real sessions is a change to
- * this one function.
- *
- * - `connection()` marks the caller as request-time: pages are never
- *   prerendered with a user's data, and the build never touches the DB.
- * - `cache()` dedupes the lookup within a single request.
+ * - Reads the session cookie and validates it against the `sessions` table
+ *   via Better Auth, so an expired or revoked session is rejected even if the
+ *   browser still sends the cookie. (The proxy's cookie check is only an
+ *   optimistic shortcut; this is the real check.)
+ * - `headers()` makes callers request-time: user data is never prerendered.
+ * - `cache()` dedupes the lookup within one request (layout + page + actions).
+ */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // Read the request FIRST. During `next build`, headers() is where prerendering
+  // stops, so the auth instance (secrets, database) is never created at build time.
+  // `getAuth().api.getSession({ headers: await headers() })` would call getAuth()
+  // before the await and break the build.
+  const requestHeaders = await headers();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
+  if (!session) return null;
+  const { id, name, email, image } = session.user;
+  return { id, name, email, image: image ?? null };
+});
+
+/**
+ * The signed-in user's id, or a redirect to /sign-in.
+ * Every query and Server Action scopes its data with this id.
  */
 export const getCurrentUserId = cache(async (): Promise<string> => {
-  await connection();
-
-  if (process.env.NODE_ENV === "production" && process.env.DEVOS_ALLOW_DEMO_USER !== "true") {
-    throw new DemoUserNotAllowedError();
-  }
-
-  const user = await getDb().user.findUnique({ where: { email: DEMO_USER_EMAIL }, select: { id: true } });
-  if (!user) throw new Error("Demo user not found. Run `npm run db:seed` after migrating.");
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
   return user.id;
 });

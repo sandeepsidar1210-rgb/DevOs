@@ -8,8 +8,8 @@ Each milestone ends with: `npm run lint`, `npm run build`, a browser check, and 
 | 2 | **Module shells & shared UI** | Real page layouts for all 8 modules, command palette, shared table/filter/empty-state pieces, error & 404 pages, first unit tests. | ✅ Done |
 | 2b | **Projects & Skills CRUD (localStorage)** | Create/edit/delete, search and persistence for Projects and Skills, as a bridge until the database exists. | ✅ Done |
 | 3 | **Database** | PostgreSQL + Prisma schema (see ARCHITECTURE §5), migrations, seed script, data-access layer replacing sample data **and the localStorage stores** (with a one-time import of browser data). | ✅ Done |
-| 4 | **Authentication** | Better Auth (email + GitHub OAuth), protected routes, per-user data scoping. Replaces the demo user in `lib/server/current-user.ts`. | ⏳ Next (awaiting approval) |
-| 5 | **Goals, Projects, DSA** | CRUD with Server Actions + Zod validation; dashboard reads live data. | Planned |
+| 4 | **Authentication** | Better Auth (email + GitHub OAuth), protected routes, per-user data scoping. Replaces the demo user in `lib/server/current-user.ts`. | ✅ Done |
+| 5 | **Goals, Projects, DSA** | CRUD with Server Actions + Zod validation; dashboard reads live data. | ⏳ Next (awaiting approval) |
 | 6 | **Skills & Internship Prep** | Skill levels/evidence, application pipeline board. | Planned |
 | 7 | **GitHub Analytics** | OAuth token use, background sync, contribution heatmap, language stats. | Planned |
 | 8 | **Productivity Reports** | Weekly/monthly aggregates, trends, export. | Planned |
@@ -85,3 +85,11 @@ See [`milestones/02b-local-persistence.md`](./milestones/02b-local-persistence.m
 PostgreSQL on Neon through Prisma 7. Every module except Reports reads from the database; Projects, Skills and today's goals write through validated, user-scoped Server Actions. Dashboard numbers are computed from real rows. localStorage was removed, with a one-time import for Milestone 2b browser data. Until Milestone 4 all requests use one seeded demo user.
 
 See [`milestones/03-database.md`](./milestones/03-database.md) for the verification log, file tour and remaining limitations, and [`DATABASE-SETUP.md`](./DATABASE-SETUP.md) for setup.
+
+---
+
+## Milestone 4 — Authentication (Better Auth)
+
+Email/password and GitHub sign-in with Better Auth; allowlist-only sign-up; database-backed sessions; proxy plus a Data Access Layer for protection; explicit, verified-email-only GitHub linking from Settings; the first account adopted the demo data. Verified live: data isolation between users, logout invalidation, and protected routes.
+
+See [`milestones/04-authentication.md`](./milestones/04-authentication.md) for the verification log and limitations, and [`AUTH-SETUP.md`](./AUTH-SETUP.md) for setup.

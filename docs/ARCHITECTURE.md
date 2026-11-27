@@ -1,7 +1,7 @@
 # DevOS — Architecture & Planning
 
 > Living document. Updated at the end of every milestone.
-> Last updated: Milestone 3 (PostgreSQL + Prisma).
+> Last updated: Milestone 4 (Authentication).
 
 ---
 
@@ -96,7 +96,7 @@ Principles:
 1. **Server-first.** Data is read in Server Components and passed down as plain props. Client Components receive serialisable data only.
 2. **One data-access layer.** UI never calls Prisma or `fetch` directly; it calls functions like `getDashboardData()` or a feature store's actions (`projectActions.create(...)`). Today those return sample data or use localStorage; later they query the DB — the components don't change.
 
-   **Data layer (Milestone 3):** each feature has server-only queries in `features/<module>/data/` (always filtered by `userId`), enum mappers, and Server Actions in `features/<module>/actions.ts`. Pages render a static shell and stream user data inside `<Suspense>` (Partial Prerendering). `lib/server/current-user.ts` is the single place that decides whose data a request sees: the seeded demo user until Better Auth replaces it in Milestone 4.
+   **Data layer (Milestone 3):** each feature has server-only queries in `features/<module>/data/` (always filtered by `userId`), enum mappers, and Server Actions in `features/<module>/actions.ts`. Pages render a static shell and stream user data inside `<Suspense>` (Partial Prerendering). `lib/server/current-user.ts` is the single place that decides whose data a request sees: it validates the Better Auth session on every request (`proxy.ts` only does an optimistic cookie check).
 3. **Mutations via Server Actions**, validated with a schema (Zod, added when we first need it) and always re-checking the session.
 4. **External APIs are synced, not called per page view.** GitHub data is fetched in the background and stored, so the dashboard reads from our DB (fast, rate-limit friendly).
 5. **AI is an enhancement.** The Claude mentor reads a summary of the user's own data and produces suggestions; the app works fully without it.
@@ -190,7 +190,8 @@ See [`ROADMAP.md`](./ROADMAP.md).
 - **Database access** only in server-only modules (`lib/server/db.ts` imports `server-only`). Every query and Server Action filters by the server-resolved `userId`; writes use `where: { id, userId }` so a client can't touch another user's rows by guessing ids. Action arguments are shape-checked and re-validated on the server. Unexpected errors are logged server-side and returned as a generic message.
 - **Database constraints** back up app validation: foreign keys with cascades, `(userId, name)` unique indexes, and CHECK constraints (skill levels 1–5, non-negative minutes).
 - **Connections** use TLS (`sslmode=require`, which `pg` currently treats as `verify-full`; switch to `verify-full` explicitly before `pg` v9). The app uses the pooled URL; only the CLI uses the direct URL.
-- **No auth yet (until M4):** production mode refuses to serve data unless `DEVOS_ALLOW_DEMO_USER=true`. Never deploy publicly before Milestone 4.
+- **Authentication (M4):** Better Auth with database sessions (httpOnly cookies), hashed passwords, encrypted OAuth tokens, rate limiting, CSRF origin checks, an allowlist-only sign-up, and explicit GitHub linking that requires a verified, matching email. Details: `docs/milestones/04-authentication.md`.
+- **Before deployment:** email verification and password reset (need an email provider), and a shared rate-limit store.
 
 ---
 

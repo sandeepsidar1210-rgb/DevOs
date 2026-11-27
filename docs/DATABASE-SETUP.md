@@ -57,12 +57,11 @@ Then `npm run dev` and open <http://localhost:3000>.
 ## Troubleshooting
 
 - **"DATABASE_URL is not set"** → `.env.local` is missing or the variable is misspelled. Restart `npm run dev` after editing it.
-- **"Demo user not found"** → run `npm run db:seed`.
 - **`migrate dev` fails creating a shadow database** → create an empty second database (e.g. `devos_shadow`) and set `SHADOW_DATABASE_URL` in `.env.local`.
 - **Neon cold start**: the first request after a few idle minutes can take a second or two while the database wakes up. That's normal on the free tier.
 
 ## Security notes
 
 - Never commit `.env.local`, and never prefix these variables with `NEXT_PUBLIC_` (that would ship them to the browser).
-- Until authentication lands (Milestone 4), everyone using the app acts as the demo user. Production mode refuses to serve data unless `DEVOS_ALLOW_DEMO_USER=true` is set, so **don't deploy publicly before Milestone 4**.
+- Authentication is configured separately: see [AUTH-SETUP.md](./AUTH-SETUP.md). The first account you create adopts the seeded demo data.
 - If a connection string ever leaks, reset the database password in the Neon or Supabase dashboard; that invalidates the old URL.

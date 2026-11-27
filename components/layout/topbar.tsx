@@ -39,7 +39,7 @@ export function Topbar() {
         <span className="hidden text-subtle-foreground sm:inline" aria-hidden>
           /
         </span>
-        <span className="truncate font-medium">{current?.title ?? "DevOS"}</span>
+        <span className="truncate font-medium">{current?.title ?? (pathname.startsWith("/settings") ? "Settings" : "DevOS")}</span>
       </nav>
 
       <div className="ml-auto flex items-center gap-2">

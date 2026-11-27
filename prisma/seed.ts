@@ -4,6 +4,9 @@
  *   npm run db:seed             → creates the demo user + data if they have no data yet
  *   npm run db:seed -- --reset  → DELETES the demo user's data and recreates it
  *
+ * The first real account to sign up adopts the demo data (lib/server/adopt-demo-data.ts).
+ * After that, this script does nothing.
+ *
  * Runs outside Next.js (via tsx), so it builds its own Prisma client rather
  * than importing lib/server/db.ts (which is marked server-only).
  * Safe by default: it never overwrites data you've created unless you pass --reset.
@@ -50,6 +53,14 @@ const shiftDateTime = (iso: string) => new Date(new Date(iso).getTime() + offset
 const slugify = (title: string) => title.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 async function main() {
+  // Since Milestone 4 the first real account adopts the demo data. Once real
+  // accounts exist, recreating an unreachable demo user would only add orphaned rows.
+  const realUsers = await db.user.count({ where: { email: { not: DEMO_USER_EMAIL } } });
+  if (realUsers > 0) {
+    console.log(`✓ ${realUsers} real account(s) exist, so demo data isn't seeded (the first account adopted it).`);
+    return;
+  }
+
   const user = await db.user.upsert({
     where: { email: DEMO_USER_EMAIL },
     update: {},

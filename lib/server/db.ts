@@ -21,6 +21,14 @@ import { PrismaClient } from "@/lib/generated/prisma/client";
 
 interface CachedClient {
   url: string;
+  /**
+   * The generated PrismaClient class the instance came from. After
+   * `prisma generate` (e.g. a new migration), hot reload loads a NEW class;
+   * an instance of the old class doesn't know the new models, and libraries
+   * that read its data model (Better Auth's adapter does) would see a stale
+   * schema. Comparing the class catches that.
+   */
+  generatedClass: typeof PrismaClient;
   client: PrismaClient;
 }
 
@@ -40,13 +48,13 @@ export function getDb(): PrismaClient {
   }
 
   const cached = globalForPrisma.prismaCache;
-  if (cached?.url === url) return cached.client;
+  if (cached?.url === url && cached.generatedClass === PrismaClient) return cached.client;
 
   if (cached) {
-    // The URL changed (dev only in practice): close the old pool in the background.
+    // URL or generated client changed (dev only in practice): close the old pool in the background.
     void cached.client.$disconnect().catch(() => {});
   }
   const client = createClient(url);
-  globalForPrisma.prismaCache = { url, client };
+  globalForPrisma.prismaCache = { url, generatedClass: PrismaClient, client };
   return client;
 }

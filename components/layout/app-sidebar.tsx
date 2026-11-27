@@ -3,8 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { appModules, getModuleByPathname, moduleGroups } from "@/config/modules";
+import { Loader2, LogOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
+import { useSessionUser } from "./use-session-user";
 
 interface AppSidebarProps {
   /** Called after a link is clicked — the mobile sheet uses it to close itself. */
@@ -76,16 +80,36 @@ export function AppSidebar({ onNavigate }: AppSidebarProps) {
       </nav>
 
       <div className="border-t p-3">
-        <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
-          <div className="grid size-7 place-items-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
-            G
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">Guest</p>
-            <p className="truncate text-xs text-subtle-foreground">Sign-in arrives in M4</p>
-          </div>
-        </div>
+        <SidebarUser />
       </div>
+    </div>
+  );
+}
+
+/** Signed-in user at the bottom of the sidebar, with a sign-out button. */
+function SidebarUser() {
+  const { user, initial, isPending, signOut, signingOut } = useSessionUser();
+  return (
+    <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
+      <div className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-medium text-primary">
+        {isPending ? "" : initial}
+      </div>
+      <div className="min-w-0 flex-1">
+        {isPending ? (
+          <>
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="mt-1 h-3 w-32" />
+          </>
+        ) : (
+          <>
+            <p className="truncate text-sm font-medium">{user?.name}</p>
+            <p className="truncate text-xs text-subtle-foreground">{user?.email}</p>
+          </>
+        )}
+      </div>
+      <Button variant="ghost" size="icon-xs" onClick={signOut} disabled={signingOut} aria-label="Sign out" title="Sign out">
+        {signingOut ? <Loader2 className="animate-spin" /> : <LogOut />}
+      </Button>
     </div>
   );
 }
