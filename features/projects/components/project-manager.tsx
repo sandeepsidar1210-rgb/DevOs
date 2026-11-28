@@ -19,6 +19,7 @@ import { ProgressBar } from "@/components/shared/progress-bar";
 import { SearchInput } from "@/components/shared/search-input";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { useDialogState } from "@/hooks/use-dialog-state";
+import { dateKeyInZone } from "@/lib/dates";
 import { formatRelativeDay } from "@/lib/format";
 import { searchProjects } from "../lib/mutations";
 import { projectProgress } from "../lib/progress";
@@ -35,8 +36,10 @@ type DialogTarget = { type: "create" } | { type: "edit"; project: Project } | { 
 interface ProjectManagerProps {
   /** Fetched on the server; refreshed automatically after each Server Action. */
   projects: Project[];
-  /** Today's date (YYYY-MM-DD) from the server, for "Updated 3d ago" labels. */
+  /** Today's date (YYYY-MM-DD, user's time zone) from the server, for "Updated 3d ago" labels. */
   today: string;
+  /** The user's time zone, to put each `updatedAt` on their local day. */
+  timeZone: string;
 }
 
 type OptimisticAction = { type: "toggleTask"; projectId: string; taskId: string };
@@ -48,7 +51,7 @@ function applyOptimistic(projects: Project[], action: OptimisticAction): Project
   );
 }
 
-export function ProjectManager({ projects: serverProjects, today }: ProjectManagerProps) {
+export function ProjectManager({ projects: serverProjects, today, timeZone }: ProjectManagerProps) {
   // useOptimistic shows the expected result right away; when the action's
   // refresh() delivers new server data, React swaps the real data in.
   const [projects, addOptimistic] = useOptimistic(serverProjects, applyOptimistic);
@@ -143,6 +146,7 @@ export function ProjectManager({ projects: serverProjects, today }: ProjectManag
               <ProjectCard
                 project={p}
                 today={today}
+                timeZone={timeZone}
                 onToggleTask={(taskId) => toggleTask(p.id, taskId)}
                 onEdit={() => dialog.open({ type: "edit", project: p })}
                 onDelete={() => dialog.open({ type: "delete", project: p })}
@@ -182,12 +186,13 @@ export function ProjectManager({ projects: serverProjects, today }: ProjectManag
 interface ProjectCardProps {
   project: Project;
   today: string;
+  timeZone: string;
   onToggleTask: (taskId: string) => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-function ProjectCard({ project: p, today, onToggleTask, onEdit, onDelete }: ProjectCardProps) {
+function ProjectCard({ project: p, today, timeZone, onToggleTask, onEdit, onDelete }: ProjectCardProps) {
   const progress = projectProgress(p);
   const done = p.tasks.filter((t) => t.done).length;
   const upNext = p.tasks.filter((t) => !t.done).slice(0, 3);
@@ -264,7 +269,7 @@ function ProjectCard({ project: p, today, onToggleTask, onEdit, onDelete }: Proj
         )}
       </div>
 
-      <p className="mt-4 text-xs text-subtle-foreground">Updated {formatRelativeDay(p.updatedAt, today).toLowerCase()}</p>
+      <p className="mt-4 text-xs text-subtle-foreground">Updated {formatRelativeDay(dateKeyInZone(p.updatedAt, timeZone), today).toLowerCase()}</p>
     </Card>
   );
 }

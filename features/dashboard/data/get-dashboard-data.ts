@@ -1,29 +1,30 @@
 import "server-only";
-import { addDays, fromDateKey, toDateKey, todayKey } from "@/lib/dates";
+import { addDays, fromDateKey, startOfDayInZone, toDateKey, todayKey } from "@/lib/dates";
+import type { Preferences } from "@/lib/settings/preferences";
 import { getDb } from "@/lib/server/db";
 import { getProblems } from "@/features/dsa/data/get-problems";
 import { solvedInLastDays } from "@/features/dsa/lib/stats";
 import { countTasksCompletedBetween, getProjects } from "@/features/projects/data/queries";
 import { isActive } from "@/features/projects/lib/progress";
 import { formatChange, percentChange } from "@/features/reports/lib/compare";
-import { WEEKLY_TARGETS } from "../config";
 import { bestStreak, buildActivityDays, currentStreak, formatHours, totalMinutes } from "../lib/metrics";
-import type { DailyGoal, DashboardData } from "../types";
-import { activityCategoryMap, goalCategoryMap } from "./mappers";
-
+import type { DashboardData } from "../types";
+import { activityCategoryMap } from "./mappers";
 
 /**
- * Everything the dashboard shows, computed from the user's own rows.
- * Queries run in parallel; derived numbers come from pure, tested helpers.
+ * Everything the dashboard shows (except goals, see features/goals), computed
+ * from the user's own rows. "Today" and "this week" follow the user's time
+ * zone; targets come from their preferences. Queries run in parallel; derived
+ * numbers come from pure, tested helpers.
  */
-export async function getDashboardData(userId: string): Promise<DashboardData> {
+export async function getDashboardData(userId: string, preferences: Preferences, today: string = todayKey(preferences.timeZone)): Promise<DashboardData> {
   const db = getDb();
-  const today = todayKey();
+  const { timeZone } = preferences;
   const chartStart = addDays(today, -13); // last 14 days
   const weekStart = addDays(today, -6); // last 7 days
   const prevWeekStart = addDays(today, -13);
 
-  const [activityRows, activeDayRows, goals, problems, projects, tasksShipped] = await Promise.all([
+  const [activityRows, activeDayRows, problems, projects, tasksShipped] = await Promise.all([
     // Minutes per day and category for the chart window (SQL does the summing).
     db.activityLog.groupBy({
       by: ["date", "category"],
@@ -32,10 +33,10 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
     }),
     // Every day with any activity, for streaks.
     db.activityLog.groupBy({ by: ["date"], where: { userId, minutes: { gt: 0 } } }),
-    db.goal.findMany({ where: { userId, date: fromDateKey(today) }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
     getProblems(userId),
     getProjects(userId),
-    countTasksCompletedBetween(userId, fromDateKey(weekStart), fromDateKey(addDays(today, 1))),
+    // completedAt is a timestamp: bound it by the user's local midnights.
+    countTasksCompletedBetween(userId, startOfDayInZone(weekStart, timeZone), startOfDayInZone(addDays(today, 1), timeZone)),
   ]);
 
   const activity = buildActivityDays(
@@ -55,15 +56,9 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
   const active = projects.filter((p) => isActive(p.status));
   const shipping = projects.filter((p) => p.status === "Shipping").length;
 
-  const dailyGoals: DailyGoal[] = goals.map((g) => ({
-    id: g.id,
-    title: g.title,
-    category: goalCategoryMap.toUi(g.category),
-    completed: g.completed,
-  }));
-
   return {
     today,
+    timeZone,
     stats: [
       {
         id: "codingTime",
@@ -95,17 +90,16 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
       },
     ],
     activity,
-    goals: dailyGoals,
     projects: projects.slice(0, 4),
     weeklyTargets: [
-      { id: "coding", label: "Coding hours", current: Math.round((minutesThisWeek / 60) * 10) / 10, target: WEEKLY_TARGETS.codingMinutes / 60, unit: "h" },
-      { id: "dsa", label: "DSA problems", current: solvedThisWeek, target: WEEKLY_TARGETS.dsaProblems, unit: "" },
-      { id: "tasks", label: "Project tasks shipped", current: tasksShipped, target: WEEKLY_TARGETS.tasksShipped, unit: "" },
+      { id: "coding", label: "Coding hours", current: Math.round((minutesThisWeek / 60) * 10) / 10, target: preferences.targetCodingMinutes / 60, unit: "h" },
+      { id: "dsa", label: "DSA problems", current: solvedThisWeek, target: preferences.targetDsaProblems, unit: "" },
+      { id: "tasks", label: "Project tasks shipped", current: tasksShipped, target: preferences.targetTasksShipped, unit: "" },
       {
         id: "learning",
         label: "Learning sessions",
         current: thisWeek.filter((d) => d.learning > 0).length,
-        target: WEEKLY_TARGETS.learningSessions,
+        target: preferences.targetLearningSessions,
         unit: "",
       },
     ],

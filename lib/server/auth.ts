@@ -100,7 +100,8 @@ function createAuth(db: PrismaClient) {
 }
 
 type Auth = ReturnType<typeof createAuth>;
-const globalForAuth = globalThis as unknown as { authCache?: { key: string; db: PrismaClient; auth: Auth } };
+/** One auth instance per Prisma client (each dev module graph has its own client, see db.ts). */
+const globalForAuth = globalThis as unknown as { authInstances?: WeakMap<PrismaClient, { key: string; auth: Auth }> };
 
 /** Changes whenever a setting baked into the instance changes (secret, URL, GitHub app). */
 function configKey(): string {
@@ -117,11 +118,12 @@ function configKey(): string {
 export function getAuth(): Auth {
   const key = configKey();
   const db = getDb();
-  const cached = globalForAuth.authCache;
-  // Reuse only if settings are unchanged AND it holds the current Prisma client
+  const instances = (globalForAuth.authInstances ??= new WeakMap());
+  const cached = instances.get(db);
+  // Reuse only if settings are unchanged AND it was built on the current Prisma client
   // (see db.ts), so Better Auth never keeps a client generated before the auth tables existed.
-  if (cached && cached.key === key && cached.db === db) return cached.auth;
+  if (cached && cached.key === key) return cached.auth;
   const auth = createAuth(db);
-  globalForAuth.authCache = { key, db, auth };
+  instances.set(db, { key, auth });
   return auth;
 }

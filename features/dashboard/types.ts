@@ -41,11 +41,12 @@ export interface WeeklyTarget {
 }
 
 export interface DashboardData {
-  /** Today's date (`YYYY-MM-DD`, UTC) the numbers were computed for. */
+  /** Today's date (`YYYY-MM-DD`) in the user's time zone; the numbers were computed for it. */
   today: string;
+  /** The user's IANA time zone, for turning timestamps into their local days. */
+  timeZone: string;
   stats: OverviewStat[];
   activity: ActivityDay[];
-  goals: DailyGoal[];
   /** Most recently active projects. */
   projects: Project[];
   weeklyTargets: WeeklyTarget[];

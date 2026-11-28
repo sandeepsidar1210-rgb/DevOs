@@ -6,16 +6,19 @@ import { ProgressBar } from "@/components/shared/progress-bar";
 import { ProjectStatus, projectStatusStyle } from "@/features/projects/components/project-status";
 import { projectProgress } from "@/features/projects/lib/progress";
 import type { Project } from "@/features/projects/types";
+import { dateKeyInZone } from "@/lib/dates";
 import { formatRelativeDay } from "@/lib/format";
 
 interface RecentProjectsProps {
   projects: Project[];
-  /** Today's date (YYYY-MM-DD) for relative labels. */
+  /** Today's date (YYYY-MM-DD, user's time zone) for relative labels. */
   today: string;
+  /** The user's time zone: an update at 01:00 local time counts as that local day. */
+  timeZone: string;
 }
 
 /** Server Component: receives the user's most recently updated projects. */
-export function RecentProjects({ projects, today }: RecentProjectsProps) {
+export function RecentProjects({ projects, today, timeZone }: RecentProjectsProps) {
   return (
     <SectionCard
       title="Recent projects"
@@ -56,7 +59,7 @@ export function RecentProjects({ projects, today }: RecentProjectsProps) {
                 </div>
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs">
-                    <span className="text-subtle-foreground">{formatRelativeDay(p.updatedAt, today)}</span>
+                    <span className="text-subtle-foreground">{formatRelativeDay(dateKeyInZone(p.updatedAt, timeZone), today)}</span>
                     <span className="font-mono text-muted-foreground tabular-nums">{progress}%</span>
                   </div>
                   <ProgressBar value={progress} label={`${p.name} progress`} tone={projectStatusStyle[p.status].tone} />

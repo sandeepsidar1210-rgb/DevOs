@@ -21,18 +21,22 @@ import { PrismaClient } from "@/lib/generated/prisma/client";
 
 interface CachedClient {
   url: string;
-  /**
-   * The generated PrismaClient class the instance came from. After
-   * `prisma generate` (e.g. a new migration), hot reload loads a NEW class;
-   * an instance of the old class doesn't know the new models, and libraries
-   * that read its data model (Better Auth's adapter does) would see a stale
-   * schema. Comparing the class catches that.
-   */
-  generatedClass: typeof PrismaClient;
   client: PrismaClient;
 }
 
-const globalForPrisma = globalThis as unknown as { prismaCache?: CachedClient };
+/**
+ * One cached client PER generated PrismaClient class.
+ * - After `prisma generate`, hot reload loads a NEW class; an instance of the
+ *   old class doesn't know the new models (Better Auth's adapter reads the data
+ *   model), so a new class gets a new client.
+ * - `next dev` bundles server code into several module graphs (pages, route
+ *   handlers…), each with its OWN copy of the class. With a single shared
+ *   slot they evicted each other and ended a pool other requests were still
+ *   using ("Cannot use a pool after calling end on the pool"). Keyed by class,
+ *   each graph keeps its client and never closes another's.
+ * A client of a stale class is simply left idle (pg closes idle connections).
+ */
+const globalForPrisma = globalThis as unknown as { prismaClients?: Map<typeof PrismaClient, CachedClient> };
 
 function createClient(connectionString: string): PrismaClient {
   return new PrismaClient({
@@ -47,14 +51,15 @@ export function getDb(): PrismaClient {
     throw new Error("DATABASE_URL is not set. Copy .env.example to .env.local and follow docs/DATABASE-SETUP.md.");
   }
 
-  const cached = globalForPrisma.prismaCache;
-  if (cached?.url === url && cached.generatedClass === PrismaClient) return cached.client;
+  const clients = (globalForPrisma.prismaClients ??= new Map());
+  const cached = clients.get(PrismaClient);
+  if (cached?.url === url) return cached.client;
 
   if (cached) {
-    // URL or generated client changed (dev only in practice): close the old pool in the background.
+    // DATABASE_URL changed while running (dev only): this graph's old pool is no longer used.
     void cached.client.$disconnect().catch(() => {});
   }
   const client = createClient(url);
-  globalForPrisma.prismaCache = { url, generatedClass: PrismaClient, client };
+  clients.set(PrismaClient, { url, client });
   return client;
 }

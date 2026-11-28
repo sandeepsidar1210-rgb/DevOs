@@ -16,6 +16,13 @@ export function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
+/** A serializable transaction lost a race with a concurrent change (Postgres 40001 → Prisma P2034). */
+export function isWriteConflict(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
+}
+
+export const writeConflict = { ok: false, message: "Another change was saved at the same moment. Please try again." } as const;
+
 export function unexpected(error: unknown, context: string): { ok: false; message: string } {
   console.error(`[action:${context}]`, error);
   return { ok: false, message: "Something went wrong while saving. Please try again." };

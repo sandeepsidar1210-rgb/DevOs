@@ -8,7 +8,8 @@ describe("date keys", () => {
     expect(fromDateKey("2026-11-21").toISOString()).toBe("2026-11-21T00:00:00.000Z");
   });
   it("uses UTC for today", () => {
-    expect(todayKey(new Date("2026-11-21T23:30:00Z"))).toBe("2026-11-21");
+    expect(todayKey("UTC", new Date("2026-11-21T23:30:00Z"))).toBe("2026-11-21");
+    expect(todayKey(undefined, new Date("2026-11-21T23:30:00Z"))).toBe("2026-11-21");
   });
   it("adds days across month and year boundaries", () => {
     expect(addDays("2026-11-30", 1)).toBe("2026-12-01");

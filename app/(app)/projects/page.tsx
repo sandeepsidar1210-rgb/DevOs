@@ -5,8 +5,8 @@ import { getModule } from "@/config/modules";
 import { ProjectManager } from "@/features/projects/components/project-manager";
 import { ProjectsSkeleton } from "@/features/projects/components/projects-skeleton";
 import { getProjects } from "@/features/projects/data/queries";
-import { todayKey } from "@/lib/dates";
 import { getCurrentUserId } from "@/lib/server/current-user";
+import { getUserToday } from "@/lib/server/preferences";
 
 const appModule = getModule("projects");
 
@@ -30,6 +30,6 @@ export default function ProjectsPage() {
 
 async function ProjectsSection() {
   const userId = await getCurrentUserId();
-  const projects = await getProjects(userId);
-  return <ProjectManager projects={projects} today={todayKey()} />;
+  const [projects, { today, timeZone }] = await Promise.all([getProjects(userId), getUserToday(userId)]);
+  return <ProjectManager projects={projects} today={today} timeZone={timeZone} />;
 }

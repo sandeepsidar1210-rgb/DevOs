@@ -130,6 +130,10 @@ async function main() {
       data: {
         userId: user.id,
         problemId: problem.id,
+        // Each attempt owns its displayed details (M5 decision 1), copied from the catalog.
+        title: problem.title,
+        difficulty: problem.difficulty,
+        topics: problem.topics,
         solvedAt: fromDateKey(shiftKey(p.solvedAt)),
         timeMinutes: p.timeMinutes,
         status: problemStatusMap.toDb(p.status),

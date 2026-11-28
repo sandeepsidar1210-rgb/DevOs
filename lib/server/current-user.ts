@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { getAuth } from "./auth";
 
 export interface CurrentUser {
@@ -27,6 +28,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // `getAuth().api.getSession({ headers: await headers() })` would call getAuth()
   // before the await and break the build.
   const requestHeaders = await headers();
+  // With Partial Prefetching, Next may PRE-render with request headers available
+  // (a runtime prefetch). Creating the auth instance uses random values, which
+  // that prerender forbids; `connection()` makes the session check truly per-request.
+  await connection();
   const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
   const { id, name, email, image } = session.user;

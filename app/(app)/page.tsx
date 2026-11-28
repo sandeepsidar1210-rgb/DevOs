@@ -6,18 +6,25 @@ import { SampleDataBadge } from "@/components/shared/sample-data-badge";
 import { CodingActivityChart } from "@/features/dashboard/components/coding-activity-chart";
 import { OverviewStats } from "@/features/dashboard/components/overview-stats";
 import { RecentProjects } from "@/features/dashboard/components/recent-projects";
-import { TodaysGoals } from "@/features/dashboard/components/todays-goals";
 import { WeeklyProgress } from "@/features/dashboard/components/weekly-progress";
 import { getDashboardData } from "@/features/dashboard/data/get-dashboard-data";
+import { GoalPlanner } from "@/features/goals/components/goal-planner";
+import { getGoalPlan } from "@/features/goals/data/queries";
+import { resolvePlannerDay } from "@/features/goals/lib/goals";
+import { todayKey } from "@/lib/dates";
 import { getCurrentUserId } from "@/lib/server/current-user";
+import { getPreferences } from "@/lib/server/preferences";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
 /**
  * Static header + request-time content. Everything inside <Suspense> is
- * computed from the current user's rows on every request.
+ * computed from the current user's rows on every request. `?day=YYYY-MM-DD`
+ * picks the day the goal planner shows (default: today in the user's zone).
  */
-export default function DashboardPage() {
+export default function DashboardPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <div className="space-y-6">
       <PageHeader
@@ -26,20 +33,23 @@ export default function DashboardPage() {
         actions={
           <SampleDataBadge
             label="Demo activity"
-            description="Coding activity and today's goals are seeded demo records in your database. Logging your own arrives in Milestone 5. Projects and DSA numbers are live."
+            description="Coding activity is seeded demo data in your database; logging your own time arrives later in Milestone 5. Goals, projects and DSA numbers are live."
           />
         }
       />
       <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardContent />
+        <DashboardContent searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function DashboardContent() {
+async function DashboardContent({ searchParams }: { searchParams: SearchParams }) {
   const userId = await getCurrentUserId();
-  const data = await getDashboardData(userId);
+  const [preferences, params] = await Promise.all([getPreferences(userId), searchParams]);
+  const today = todayKey(preferences.timeZone);
+  const day = resolvePlannerDay(params.day, today);
+  const [data, plan] = await Promise.all([getDashboardData(userId, preferences, today), getGoalPlan(userId, day)]);
 
   return (
     <div className="space-y-6">
@@ -49,12 +59,12 @@ async function DashboardContent() {
         <div className="xl:col-span-2">
           <CodingActivityChart data={data.activity} />
         </div>
-        <TodaysGoals goals={data.goals} />
+        <GoalPlanner date={plan.date} today={today} goals={plan.goals} carryOverCount={plan.carryOverCount} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          <RecentProjects projects={data.projects} today={data.today} />
+          <RecentProjects projects={data.projects} today={data.today} timeZone={data.timeZone} />
         </div>
         <WeeklyProgress targets={data.weeklyTargets} week={data.activity.slice(-7)} />
       </div>

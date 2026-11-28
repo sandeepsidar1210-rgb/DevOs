@@ -11,9 +11,9 @@ import { ProblemLog } from "@/features/dsa/components/problem-log";
 import { TopicCoverage } from "@/features/dsa/components/topic-coverage";
 import { getProblems } from "@/features/dsa/data/get-problems";
 import { averageTime, countByDifficulty, solvedInLastDays, topicCoverage } from "@/features/dsa/lib/stats";
-import { todayKey } from "@/lib/dates";
 import { formatMinutes } from "@/lib/format";
 import { getCurrentUserId } from "@/lib/server/current-user";
+import { getUserToday } from "@/lib/server/preferences";
 
 const appModule = getModule("dsa");
 
@@ -40,8 +40,9 @@ export default function DsaPage() {
 }
 
 async function DsaContent() {
-  const problems = await getProblems(await getCurrentUserId());
-  const thisWeek = solvedInLastDays(problems, todayKey(), 7);
+  const userId = await getCurrentUserId();
+  const [problems, { today }] = await Promise.all([getProblems(userId), getUserToday(userId)]);
+  const thisWeek = solvedInLastDays(problems, today, 7);
   const toRevisit = problems.filter((p) => p.status === "Revisit").length;
 
   return (
