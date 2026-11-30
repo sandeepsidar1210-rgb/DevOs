@@ -8,14 +8,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { addDays, fromDateKey, todayKey } from "@/lib/dates";
 import { getDb } from "@/lib/server/db";
 import { createTestUser, deleteTestUsers, resolveTestDatabaseUrl, useTestDatabase } from "@/lib/testing/test-database";
-import { getUserProblems } from "./data/queries";
+import { getDsaCounts, getUserProblems } from "./data/queries";
+import { solvedInLastDays, solvedProblems } from "./lib/problems";
 import { DSA_LIMITS } from "./lib/validation";
 import {
   addAttemptAction,
   deleteAttemptAction,
   deleteProblemAction,
   logProblemAction,
-  toggleRevisitAction,
+  setRevisitAction,
   updateAttemptAction,
   updateProblemAction,
 } from "./actions";
@@ -136,8 +137,13 @@ describe.skipIf(!testUrl)("DSA actions (integration, test database)", () => {
       ok: false,
       fieldErrors: { url: expect.any(String) },
     });
-    expect(await updateProblemAction(p.id, { title: "Edited", difficulty: "Easy", topics: ["A"], url: "https://leetcode.com/problems/edited/" })).toEqual({ ok: true });
-    expect((await problemsOf(alice))[0]).toMatchObject({ title: "Edited", difficulty: "Easy", topics: ["A"], url: "https://leetcode.com/problems/edited/", slug: p.slug });
+    // A link to the problem's own slug keeps its identity…
+    const own = `https://leetcode.com/problems/${p.slug}/`;
+    expect(await updateProblemAction(p.id, { title: "Edited", difficulty: "Easy", topics: ["A"], url: own })).toEqual({ ok: true });
+    expect((await problemsOf(alice))[0]).toMatchObject({ title: "Edited", difficulty: "Easy", topics: ["A"], url: own, slug: p.slug });
+    // …and clearing the link keeps it too.
+    expect(await updateProblemAction(p.id, { title: "Edited", difficulty: "Easy", topics: ["A"], url: "" })).toEqual({ ok: true });
+    expect((await problemsOf(alice))[0]).toMatchObject({ url: null, slug: p.slug });
   });
 
   it("refuses every action on another user's problem or attempt", async () => {
@@ -152,7 +158,7 @@ describe.skipIf(!testUrl)("DSA actions (integration, test database)", () => {
     const okAttempt = { date: addDays(today, -2), timeMinutes: 5, outcome: "Not solved" };
     for (const result of [
       await updateProblemAction(bobs.id, { title: "Hijacked", difficulty: "Easy", topics: [], url: "" }),
-      await toggleRevisitAction(bobs.id),
+      await setRevisitAction(bobs.id, true),
       await addAttemptAction(bobs.id, okAttempt),
       await updateAttemptAction(attempt, okAttempt),
       await deleteAttemptAction(attempt),
@@ -179,13 +185,61 @@ describe.skipIf(!testUrl)("DSA actions (integration, test database)", () => {
     expect(await problemsOf(alice)).toHaveLength(1);
   });
 
-  it("toggles Revisit", async () => {
+  it("sets Revisit idempotently; racing clicks can't cancel each other out", async () => {
     await logProblemAction(fresh("Revisit"));
     const [p] = await problemsOf(alice);
-    await toggleRevisitAction(p.id);
+    expect(await setRevisitAction(p.id, true)).toEqual({ ok: true });
+    expect(await setRevisitAction(p.id, true)).toEqual({ ok: true });
     expect((await problemsOf(alice))[0].revisit).toBe(true);
-    await toggleRevisitAction(p.id);
+    await Promise.all([setRevisitAction(p.id, false), setRevisitAction(p.id, false)]);
     expect((await problemsOf(alice))[0].revisit).toBe(false);
+    expect(await setRevisitAction(p.id, "true")).toMatchObject({ ok: false });
+  });
+
+  it("a problem logged by title isn't duplicated when it's later logged by link (and vice versa)", async () => {
+    await logProblemAction(fresh("Title first"));
+    await logProblemAction(fresh("Title first", { url: `https://leetcode.com/problems/itest-${RUN}-title-first-full-name/`, date: addDays(today, -1) }));
+    let problems = await problemsOf(alice);
+    expect(problems).toHaveLength(1);
+    expect(problems[0].attempts).toHaveLength(2);
+
+    await logProblemAction(fresh("Link first", { url: `https://leetcode.com/problems/itest-${RUN}-link-first-slug/` }));
+    await logProblemAction(fresh("Link first")); // same title, no link
+    problems = await problemsOf(alice);
+    expect(problems).toHaveLength(2);
+    expect(problems.find((p) => p.title.endsWith("Link first"))?.attempts).toHaveLength(2);
+  });
+
+  it("editing the link to a different problem moves the entry and its attempts; refused if already tracked", async () => {
+    await logProblemAction(fresh("Movable"));
+    await logProblemAction(fresh("Movable", { date: addDays(today, -1) }));
+    await logProblemAction(fresh("Other", { url: `https://leetcode.com/problems/itest-${RUN}-other/` }));
+    const movable = (await problemsOf(alice)).find((p) => p.title.endsWith("Movable"))!;
+    const oldCatalog = await db().dsaProblem.findFirstOrThrow({ where: { slug: movable.slug } });
+
+    const details = { title: movable.title, difficulty: "Medium", topics: [], url: `https://leetcode.com/problems/itest-${RUN}-movable-real/` };
+    expect(await updateProblemAction(movable.id, details)).toEqual({ ok: true });
+    const moved = (await problemsOf(alice)).find((p) => p.id === movable.id)!;
+    expect(moved.slug).toBe(`itest-${RUN}-movable-real`);
+    const up = await db().dsaUserProblem.findUniqueOrThrow({ where: { id: movable.id } });
+    expect(await db().dsaAttempt.count({ where: { userProblemId: movable.id, problemId: up.problemId } })).toBe(2);
+    expect(await db().dsaProblem.findUniqueOrThrow({ where: { id: oldCatalog.id } })).toEqual(oldCatalog); // old catalog row untouched
+
+    // Pointing it at a problem the user already tracks is refused and changes nothing.
+    const clash = await updateProblemAction(movable.id, { ...details, url: `https://leetcode.com/problems/itest-${RUN}-other/` });
+    expect(clash).toMatchObject({ ok: false, fieldErrors: { url: expect.stringMatching(/already track/) } });
+    expect((await problemsOf(alice)).find((p) => p.id === movable.id)?.slug).toBe(`itest-${RUN}-movable-real`);
+  });
+
+  it("the dashboard's SQL counts equal the DSA page's numbers", async () => {
+    await logProblemAction(fresh("Count A"));
+    await logProblemAction(fresh("Count A", { outcome: "Not solved", date: addDays(today, -1) }));
+    await logProblemAction(fresh("Count B", { outcome: "Not solved" }));
+    await logProblemAction(fresh("Count C", { outcome: "Solved with help", date: addDays(today, -10) }));
+    await logProblemAction(fresh("Count D", { date: addDays(today, -6) }));
+    const all = await problemsOf(alice);
+    expect(await getDsaCounts(alice, today)).toEqual({ solved: solvedProblems(all).length, solvedThisWeek: solvedInLastDays(all, today, 7) });
+    expect(await getDsaCounts(alice, today)).toEqual({ solved: 3, solvedThisWeek: 2 });
   });
 
   it("adds, edits and deletes attempts, but never the last one", async () => {

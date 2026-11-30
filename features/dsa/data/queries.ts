@@ -1,8 +1,8 @@
 import "server-only";
-import { toDateKey } from "@/lib/dates";
+import { addDays, fromDateKey, toDateKey } from "@/lib/dates";
 import { getDb } from "@/lib/server/db";
-import { sortByRecent } from "../lib/problems";
-import type { UserProblem } from "../types";
+import { isSolvedOutcome, sortByRecent } from "../lib/problems";
+import { attemptOutcomes, type UserProblem } from "../types";
 import { attemptOutcomeMap, difficultyMap, platformMap } from "./mappers";
 
 /**
@@ -41,4 +41,25 @@ export async function getUserProblems(userId: string): Promise<UserProblem[]> {
       attempts: p.attempts.map((a) => ({ id: a.id, date: toDateKey(a.solvedAt), timeMinutes: a.timeMinutes, outcome: attemptOutcomeMap.toUi(a.outcome) })),
     })),
   );
+}
+
+/** Database values of the outcomes that count as solved (same rule as `isSolvedOutcome`). */
+const SOLVED_OUTCOMES = attemptOutcomes.filter(isSolvedOutcome).map(attemptOutcomeMap.toDb);
+
+/**
+ * Just the two numbers the dashboard shows, counted in SQL instead of loading
+ * every problem and attempt. Same definitions as the DSA page
+ * (`solvedProblems`, `solvedInLastDays(…, 7)`): distinct problems with a
+ * solved attempt, overall and in the 7 days ending `today`.
+ */
+export async function getDsaCounts(userId: string, today: string): Promise<{ solved: number; solvedThisWeek: number }> {
+  const db = getDb();
+  const solvedAttempt = { outcome: { in: SOLVED_OUTCOMES } };
+  const [solved, solvedThisWeek] = await Promise.all([
+    db.dsaUserProblem.count({ where: { userId, attempts: { some: solvedAttempt } } }),
+    db.dsaUserProblem.count({
+      where: { userId, attempts: { some: { ...solvedAttempt, solvedAt: { gte: fromDateKey(addDays(today, -6)), lte: fromDateKey(today) } } } },
+    }),
+  ]);
+  return { solved, solvedThisWeek };
 }

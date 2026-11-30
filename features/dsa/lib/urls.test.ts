@@ -34,6 +34,13 @@ describe("parseProblemUrl", () => {
     expect(r).toMatchObject({ ok: true, slug });
   });
 
+  it("checks the length of the link as STORED (after percent-encoding), not as typed", () => {
+    const typed = `https://leetcode.com/problems/${"é".repeat(200)}`; // 230 characters typed…
+    expect(typed.length).toBeLessThan(500);
+    expect(new URL(typed).toString().length).toBeGreaterThan(500); // …1,230 once encoded
+    expect(parseProblemUrl(typed, "LeetCode")).toMatchObject({ ok: false, error: expect.stringMatching(/under 500/) });
+  });
+
   it("drops the #fragment from the stored link", () => {
     expect(parseProblemUrl("https://leetcode.com/problems/two-sum/#notes", "LeetCode")).toMatchObject({ url: "https://leetcode.com/problems/two-sum/" });
   });

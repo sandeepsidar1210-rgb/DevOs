@@ -23,7 +23,7 @@ import { dateKeyInZone } from "@/lib/dates";
 import { formatRelativeDay } from "@/lib/format";
 import { searchProjects } from "../lib/mutations";
 import { projectProgress } from "../lib/progress";
-import { createProjectAction, deleteProjectAction, toggleTaskAction, updateProjectAction } from "../actions";
+import { createProjectAction, deleteProjectAction, setTaskDoneAction, updateProjectAction } from "../actions";
 import { projectStatuses, type Project, type ProjectStatus as Status } from "../types";
 import { ProjectFormDialog } from "./project-form-dialog";
 import { ProjectStatus, projectStatusStyle } from "./project-status";
@@ -42,12 +42,12 @@ interface ProjectManagerProps {
   timeZone: string;
 }
 
-type OptimisticAction = { type: "toggleTask"; projectId: string; taskId: string };
+type OptimisticAction = { type: "setTask"; projectId: string; taskId: string; done: boolean };
 
 /** Apply a change to the local copy immediately, before the server confirms it. */
 function applyOptimistic(projects: Project[], action: OptimisticAction): Project[] {
   return projects.map((p) =>
-    p.id === action.projectId ? { ...p, tasks: p.tasks.map((t) => (t.id === action.taskId ? { ...t, done: !t.done } : t)) } : p,
+    p.id === action.projectId ? { ...p, tasks: p.tasks.map((t) => (t.id === action.taskId ? { ...t, done: action.done } : t)) } : p,
   );
 }
 
@@ -76,9 +76,13 @@ export function ProjectManager({ projects: serverProjects, today, timeZone }: Pr
   const otherNames = (exceptId?: string) => projects.filter((p) => p.id !== exceptId).map((p) => p.name);
 
   function toggleTask(projectId: string, taskId: string) {
+    // Send the state the user sees being set, so repeated or racing clicks stay consistent.
+    const current = projects.find((p) => p.id === projectId)?.tasks.find((t) => t.id === taskId);
+    if (!current) return;
+    const done = !current.done;
     startTransition(async () => {
-      addOptimistic({ type: "toggleTask", projectId, taskId });
-      const result = await toggleTaskAction(projectId, taskId);
+      addOptimistic({ type: "setTask", projectId, taskId, done });
+      const result = await setTaskDoneAction(projectId, taskId, done);
       if (!result.ok) setError(result.message ?? "Couldn't update the task.");
     });
   }

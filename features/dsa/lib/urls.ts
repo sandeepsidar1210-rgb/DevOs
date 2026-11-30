@@ -49,7 +49,8 @@ export type ParsedProblemUrl = { ok: true; url: string; slug: string | null } | 
 
 /**
  * Validate a pasted problem link for `platform` and extract its slug.
- * - http(s) only (no javascript:, data:, …), at most URL_MAX characters,
+ * - http(s) only (no javascript:, data:, …), at most URL_MAX characters
+ *   (as typed AND after normalisation, which is what gets stored),
  * - host must be the platform's own domain,
  * - slug is null when the path doesn't identify a problem (the title is used then).
  * The returned URL is normalised (no credentials, no fragment).
@@ -69,8 +70,11 @@ export function parseProblemUrl(raw: string, platform: Platform): ParsedProblemU
     return { ok: false, error: `That isn't a ${platform} link.` };
   }
   url.hash = "";
-  const raw_slug = SLUG_PATTERNS[platform](url.pathname);
-  const slug = raw_slug ? slugify(decodeURIComponentSafe(raw_slug)).slice(0, SLUG_MAX) || null : null;
+  // Normalising percent-encodes characters (é → %C3%A9), which can make a link
+  // longer than it looked: check the length of what would actually be stored.
+  if (url.toString().length > URL_MAX) return { ok: false, error: `Keep the link under ${URL_MAX} characters.` };
+  const pathSlug = SLUG_PATTERNS[platform](url.pathname);
+  const slug = pathSlug ? slugify(decodeURIComponentSafe(pathSlug)).slice(0, SLUG_MAX) || null : null;
   return { ok: true, url: url.toString(), slug };
 }
 

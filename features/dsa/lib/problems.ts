@@ -1,4 +1,5 @@
 import { isWithinLastDays } from "@/lib/format";
+import { problemSlug, slugify } from "./urls";
 import {
   difficulties,
   type AttemptEntry,
@@ -114,4 +115,33 @@ export function knownTopics(problems: UserProblem[]): string[] {
   const seen = new Map<string, string>();
   for (const p of problems) for (const t of p.topics) if (!seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t);
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+export interface TrackedCandidate {
+  platform: UserProblem["platform"];
+  /** Catalog slug (identity). */
+  slug: string;
+  title: string;
+  url: string | null;
+}
+
+/**
+ * Which of the user's problems a new log refers to, if any. Same rule on the
+ * client (the "you already track this" notice) and the server:
+ * 1. same platform and the same catalog slug (from the link, else the title);
+ * 2. otherwise same platform and the same title (slugified), so a problem
+ *    first logged by title isn't duplicated when it's later logged by link,
+ *    or vice versa. Not when both have links: two different links are two
+ *    different problems, whatever their titles.
+ */
+export function findTrackedProblem<T extends TrackedCandidate>(
+  problems: readonly T[],
+  input: { platform: UserProblem["platform"]; title: string; urlSlug: string | null },
+): T | null {
+  const identity = problemSlug(input.title, input.urlSlug);
+  const bySlug = problems.find((p) => p.platform === input.platform && p.slug === identity);
+  if (bySlug) return bySlug;
+  const titleSlug = slugify(input.title);
+  if (!titleSlug) return null;
+  return problems.find((p) => p.platform === input.platform && slugify(p.title) === titleSlug && (input.urlSlug === null || p.url === null)) ?? null;
 }

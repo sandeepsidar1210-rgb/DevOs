@@ -16,7 +16,7 @@ import { useDialogState } from "@/hooks/use-dialog-state";
 import type { ActionResult } from "@/lib/action-result";
 import { formatMinutes, formatShortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { deleteAttemptAction, deleteProblemAction, toggleRevisitAction } from "../actions";
+import { deleteAttemptAction, deleteProblemAction, setRevisitAction } from "../actions";
 import { filterProblems, problemStatus, problemSummary } from "../lib/problems";
 import { platforms, type AttemptEntry, type AttemptOutcome, type Platform, type UserProblem, type UserProblemFilters } from "../types";
 import { AttemptDialog, LogProblemDialog, ProblemDetailsDialog } from "./dsa-dialogs";
@@ -44,12 +44,12 @@ const outcomeClass: Record<AttemptOutcome, string> = {
   "Not solved": "text-destructive",
 };
 
-type Optimistic = { type: "revisit"; id: string } | { type: "remove"; id: string } | { type: "removeAttempt"; id: string };
+type Optimistic = { type: "revisit"; id: string; revisit: boolean } | { type: "remove"; id: string } | { type: "removeAttempt"; id: string };
 
 function applyOptimistic(problems: UserProblem[], op: Optimistic): UserProblem[] {
   switch (op.type) {
     case "revisit":
-      return problems.map((p) => (p.id === op.id ? { ...p, revisit: !p.revisit } : p));
+      return problems.map((p) => (p.id === op.id ? { ...p, revisit: op.revisit } : p));
     case "remove":
       return problems.filter((p) => p.id !== op.id);
     case "removeAttempt":
@@ -203,7 +203,8 @@ export function ProblemLog({ problems: serverProblems, today }: ProblemLogProps)
                               type="button"
                               onClick={() => toggleExpanded(p.id)}
                               aria-expanded={open}
-                              aria-controls={`attempts-${p.id}`}
+                              // Points at the attempt list only while it exists.
+                              aria-controls={open ? `attempts-${p.id}` : undefined}
                               aria-label={`${open ? "Hide" : "Show"} attempts for ${p.title}`}
                               className="mt-0.5 rounded p-0.5 text-subtle-foreground hover:bg-accent hover:text-foreground"
                             >
@@ -256,7 +257,7 @@ export function ProblemLog({ problems: serverProblems, today }: ProblemLogProps)
                               <DropdownMenuItem onSelect={() => dialog.open({ type: "details", problem: p })}>
                                 <Pencil /> Edit details
                               </DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => run({ type: "revisit", id: p.id }, () => toggleRevisitAction(p.id), "Couldn't update the problem.")}>
+                              <DropdownMenuItem onSelect={() => run({ type: "revisit", id: p.id, revisit: !p.revisit }, () => setRevisitAction(p.id, !p.revisit), "Couldn't update the problem.")}>
                                 <RotateCcw /> {p.revisit ? "Unmark revisit" : "Mark to revisit"}
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />

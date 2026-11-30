@@ -12,8 +12,8 @@ import { SegmentedControl } from "@/components/shared/segmented-control";
 import type { ActionResult } from "@/lib/action-result";
 import { fieldErrors } from "@/lib/validation/zod";
 import { addAttemptAction, logProblemAction, updateAttemptAction, updateProblemAction } from "../actions";
-import { knownTopics } from "../lib/problems";
-import { detectPlatform, parseProblemUrl, problemSlug, titleFromSlug } from "../lib/urls";
+import { findTrackedProblem, knownTopics } from "../lib/problems";
+import { detectPlatform, parseProblemUrl, titleFromSlug } from "../lib/urls";
 import { attemptSchema, DSA_LIMITS, logProblemSchema, parseProblemDetails } from "../lib/validation";
 import { attemptOutcomes, difficulties, platforms, type AttemptEntry, type AttemptOutcome, type Difficulty, type Platform, type UserProblem } from "../types";
 
@@ -31,17 +31,21 @@ function useSubmit(onSaved: () => void) {
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  /** `shown`: the fields currently on screen. An error for any other field goes to the form alert, so it's never invisible. */
   function submit(check: { success: true } | { success: false; error: Parameters<typeof fieldErrors>[0] }, save: () => Promise<ActionResult>, shown: string[]) {
-    if (!check.success) return setErrors(fieldErrors(check.error));
+    const hiddenError = (fe: Errors) => Object.entries(fe).find(([k, v]) => v && !shown.includes(k.split(".")[0]))?.[1] ?? null;
+    if (!check.success) {
+      const fe = fieldErrors(check.error);
+      setErrors(fe);
+      return setFormError(hiddenError(fe));
+    }
     setFormError(null);
     startTransition(async () => {
       const result = await save();
       if (result.ok) return onSaved();
       const fe = result.fieldErrors ?? {};
       setErrors(fe);
-      // Field errors the form doesn't display (shouldn't happen) still need to be visible.
-      const hidden = Object.entries(fe).find(([k]) => !shown.includes(k.split(".")[0]))?.[1];
-      setFormError(result.message ?? hidden ?? null);
+      setFormError(result.message ?? hiddenError(fe));
     });
   }
   const clear = (key: string) => setErrors((e) => ({ ...e, [key]: "" }));
@@ -215,19 +219,21 @@ function LogProblemForm({ today, problems, onDone }: { today: string; problems: 
     clear("url");
   }
 
-  // Same identity rule as the server: is this a problem the user already tracks?
+  // Same rule as the server (findTrackedProblem): is this a problem the user already tracks?
   const existing = useMemo(() => {
     const parsed = values.url.trim() ? parseProblemUrl(values.url, values.platform) : null;
     const urlSlug = parsed?.ok ? parsed.slug : null;
     if (!values.title.trim() && !urlSlug) return null;
-    const slug = problemSlug(values.title.trim(), urlSlug);
-    return problems.find((p) => p.platform === values.platform && p.slug === slug) ?? null;
+    return findTrackedProblem(problems, { platform: values.platform, title: values.title.trim(), urlSlug });
   }, [values.url, values.platform, values.title, problems]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const payload = { ...values, topics: splitTopics(values.topics), timeMinutes: toNumber(values.timeMinutes) };
-    submit(logProblemSchema.safeParse(payload), () => logProblemAction(payload), ["platform", "url", "title", "difficulty", "topics", "date", "timeMinutes", "outcome"]);
+    // For a problem already tracked, its details aren't on screen and aren't used: don't send or validate what was typed there.
+    const details = existing ? { difficulty: existing.difficulty, topics: [] as string[] } : { difficulty: values.difficulty, topics: splitTopics(values.topics) };
+    const payload = { ...values, ...details, timeMinutes: toNumber(values.timeMinutes) };
+    const shown = ["platform", "url", "title", "date", "timeMinutes", "outcome", ...(existing ? [] : ["difficulty", "topics"])];
+    submit(logProblemSchema.safeParse(payload), () => logProblemAction(payload), shown);
   }
 
   return (
@@ -294,6 +300,10 @@ function ProblemDetailsForm({ problem, problems, onDone }: { problem: UserProble
     clear(key);
   }
 
+  // A link to a different problem moves this entry (and its attempts) to that problem; say so before saving.
+  const parsedUrl = values.url.trim() ? parseProblemUrl(values.url, problem.platform) : null;
+  const movesTo = parsedUrl?.ok && parsedUrl.slug && parsedUrl.slug !== problem.slug ? parsedUrl.slug : null;
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const payload = { ...values, topics: splitTopics(values.topics) };
@@ -319,6 +329,15 @@ function ProblemDetailsForm({ problem, problems, onDone }: { problem: UserProble
       <FormField id="dsa-url" label="Link (optional)" error={errors.url || undefined}>
         <Input {...fieldA11y("dsa-url", errors.url || undefined)} type="url" inputMode="url" value={values.url} onChange={(e) => set("url", e.target.value)} placeholder={`A ${problem.platform} link`} />
       </FormField>
+      {movesTo && !errors.url && (
+        <p role="status" className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-foreground">
+          <Info className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden />
+          <span>
+            This link is for a different problem (<span className="font-mono">{movesTo}</span>). Saving moves this entry and its {problem.attempts.length}{" "}
+            {problem.attempts.length === 1 ? "attempt" : "attempts"} to it.
+          </span>
+        </p>
+      )}
       <InlineAlert message={formError} onDismiss={() => setFormError(null)} />
       <Footer pending={pending} label="Save changes" onCancel={onDone} />
     </form>

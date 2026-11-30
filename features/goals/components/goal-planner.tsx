@@ -17,7 +17,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { addDays } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { DailyGoal, GoalCategory } from "@/features/dashboard/types";
-import { carryOverGoalsAction, createGoalAction, deleteGoalAction, reorderGoalsAction, toggleGoalAction, updateGoalAction } from "../actions";
+import { carryOverGoalsAction, createGoalAction, deleteGoalAction, reorderGoalsAction, setGoalCompletedAction, updateGoalAction } from "../actions";
 import { dayLabel, isPlannableDate, moveItem } from "../lib/goals";
 import { GoalFormDialog, type GoalFormValues } from "./goal-form-dialog";
 
@@ -38,12 +38,12 @@ interface GoalPlannerProps {
   carryOverCount: number;
 }
 
-type Optimistic = { type: "toggle"; id: string } | { type: "remove"; id: string } | { type: "order"; ids: string[] };
+type Optimistic = { type: "complete"; id: string; completed: boolean } | { type: "remove"; id: string } | { type: "order"; ids: string[] };
 
 function applyOptimistic(goals: DailyGoal[], op: Optimistic): DailyGoal[] {
   switch (op.type) {
-    case "toggle":
-      return goals.map((g) => (g.id === op.id ? { ...g, completed: !g.completed } : g));
+    case "complete":
+      return goals.map((g) => (g.id === op.id ? { ...g, completed: op.completed } : g));
     case "remove":
       return goals.filter((g) => g.id !== op.id);
     case "order": {
@@ -142,7 +142,10 @@ export function GoalPlanner({ date, today, goals: serverGoals, carryOverCount }:
                     <Checkbox
                       id={inputId}
                       checked={goal.completed}
-                      onCheckedChange={() => run({ type: "toggle", id: goal.id }, () => toggleGoalAction(goal.id), "Couldn't update the goal.")}
+                      onCheckedChange={(checked) => {
+                        const completed = checked === true;
+                        run({ type: "complete", id: goal.id, completed }, () => setGoalCompletedAction(goal.id, completed), "Couldn't update the goal.");
+                      }}
                     />
                     <span
                       className={cn(

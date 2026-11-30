@@ -15,7 +15,7 @@ import {
   createGoalAction,
   deleteGoalAction,
   reorderGoalsAction,
-  toggleGoalAction,
+  setGoalCompletedAction,
   updateGoalAction,
 } from "./actions";
 
@@ -112,13 +112,13 @@ describe.skipIf(!testUrl)("goal actions (integration, test database)", () => {
 
     as(alice);
     expect(await updateGoalAction(bobGoal.id, { title: "Hijacked", category: "DSA" })).toMatchObject({ ok: false });
-    expect(await toggleGoalAction(bobGoal.id)).toMatchObject({ ok: false });
+    expect(await setGoalCompletedAction(bobGoal.id, true)).toMatchObject({ ok: false });
     expect(await deleteGoalAction(bobGoal.id)).toMatchObject({ ok: false });
     expect(await goalsOn(bob, todayKey("UTC"))).toMatchObject([{ id: bobGoal.id, title: "Bob's goal", completed: false }]);
 
     as(bob);
     expect(await updateGoalAction(bobGoal.id, { title: "Renamed", category: "Career" })).toEqual({ ok: true });
-    expect(await toggleGoalAction(bobGoal.id)).toEqual({ ok: true });
+    expect(await setGoalCompletedAction(bobGoal.id, true)).toEqual({ ok: true });
     expect(await goalsOn(bob, todayKey("UTC"))).toMatchObject([{ title: "Renamed", completed: true }]);
     expect(await updateGoalAction(bobGoal.id, { title: "  ", category: "Career" })).toMatchObject({ ok: false, fieldErrors: { title: expect.any(String) } });
     expect(await deleteGoalAction(bobGoal.id)).toEqual({ ok: true });
@@ -147,7 +147,7 @@ describe.skipIf(!testUrl)("goal actions (integration, test database)", () => {
   it("carries over unfinished goals once, keeping the originals", async () => {
     for (const title of ["Finish DSA set", "Read guide", "Update resume"]) await createGoalAction({ title, category: "DSA", date: yesterday });
     const [, read] = await goalsOn(alice, yesterday);
-    await toggleGoalAction(read.id);
+    await setGoalCompletedAction(read.id, true);
     await createGoalAction({ title: "Already today", category: "Career", date: today });
 
     expect((await getGoalPlan(alice, today)).carryOverCount).toBe(2);
@@ -163,6 +163,26 @@ describe.skipIf(!testUrl)("goal actions (integration, test database)", () => {
     await Promise.all([carryOverGoalsAction({ date: today }), carryOverGoalsAction({ date: today })]);
     expect(await goalsOn(alice, today)).toHaveLength(3);
     expect((await getGoalPlan(alice, today)).carryOverCount).toBe(0);
+  });
+
+  it("ticking is idempotent: repeats keep completedAt; racing clicks end in the last state sent", async () => {
+    await createGoalAction({ title: "Tick me", category: "DSA", date: today });
+    const [g] = await goalsOn(alice, today);
+    const completedAt = async () => (await db().goal.findUniqueOrThrow({ where: { id: g.id } })).completedAt;
+
+    expect(await setGoalCompletedAction(g.id, true)).toEqual({ ok: true });
+    const first = await completedAt();
+    expect(first).not.toBeNull();
+    expect(await setGoalCompletedAction(g.id, true)).toEqual({ ok: true }); // repeat: no change
+    expect(await completedAt()).toEqual(first);
+
+    // Two quick "done" clicks (a double-click) can't cancel each other out.
+    await setGoalCompletedAction(g.id, false);
+    await Promise.all([setGoalCompletedAction(g.id, true), setGoalCompletedAction(g.id, true)]);
+    expect((await goalsOn(alice, today))[0].completed).toBe(true);
+
+    expect(await setGoalCompletedAction(g.id, "yes")).toMatchObject({ ok: false });
+    expect(await setGoalCompletedAction("missing-id", true)).toMatchObject({ ok: false });
   });
 
   it("carry-over never reads another user's goals", async () => {

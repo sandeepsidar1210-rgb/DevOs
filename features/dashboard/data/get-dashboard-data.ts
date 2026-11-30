@@ -2,8 +2,7 @@ import "server-only";
 import { addDays, fromDateKey, startOfDayInZone, toDateKey, todayKey } from "@/lib/dates";
 import type { Preferences } from "@/lib/settings/preferences";
 import { getDb } from "@/lib/server/db";
-import { getUserProblems } from "@/features/dsa/data/queries";
-import { solvedInLastDays, solvedProblems } from "@/features/dsa/lib/problems";
+import { getDsaCounts } from "@/features/dsa/data/queries";
 import { countTasksCompletedBetween, getProjects } from "@/features/projects/data/queries";
 import { isActive } from "@/features/projects/lib/progress";
 import { formatChange, percentChange } from "@/features/reports/lib/compare";
@@ -24,7 +23,7 @@ export async function getDashboardData(userId: string, preferences: Preferences,
   const weekStart = addDays(today, -6); // last 7 days
   const prevWeekStart = addDays(today, -13);
 
-  const [activityRows, activeDayRows, problems, projects, tasksShipped] = await Promise.all([
+  const [activityRows, activeDayRows, dsa, projects, tasksShipped] = await Promise.all([
     // Minutes per day and category for the chart window (SQL does the summing).
     db.activityLog.groupBy({
       by: ["date", "category"],
@@ -33,7 +32,7 @@ export async function getDashboardData(userId: string, preferences: Preferences,
     }),
     // Every day with any activity, for streaks.
     db.activityLog.groupBy({ by: ["date"], where: { userId, minutes: { gt: 0 } } }),
-    getUserProblems(userId),
+    getDsaCounts(userId, today),
     getProjects(userId),
     // completedAt is a timestamp: bound it by the user's local midnights.
     countTasksCompletedBetween(userId, startOfDayInZone(weekStart, timeZone), startOfDayInZone(addDays(today, 1), timeZone)),
@@ -52,7 +51,7 @@ export async function getDashboardData(userId: string, preferences: Preferences,
 
   const activeDates = new Set(activeDayRows.map((r) => toDateKey(r.date)));
   const streak = currentStreak(activeDates, today);
-  const solvedThisWeek = solvedInLastDays(problems, today, 7);
+  const solvedThisWeek = dsa.solvedThisWeek;
   const active = projects.filter((p) => isActive(p.status));
   const shipping = projects.filter((p) => p.status === "Shipping").length;
 
@@ -70,7 +69,7 @@ export async function getDashboardData(userId: string, preferences: Preferences,
       {
         id: "dsaSolved",
         label: "DSA solved",
-        value: String(solvedProblems(problems).length),
+        value: String(dsa.solved),
         change: `+${solvedThisWeek} this week`,
         trend: solvedThisWeek > 0 ? "up" : "neutral",
       },

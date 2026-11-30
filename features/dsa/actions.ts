@@ -1,15 +1,17 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { Prisma } from "@/lib/generated/prisma/client";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { fromDateKey } from "@/lib/dates";
 import { isString } from "@/lib/guards";
 import { fieldErrors } from "@/lib/validation/zod";
 import { getCurrentUserId } from "@/lib/server/current-user";
 import { getDb } from "@/lib/server/db";
 import { getUserToday } from "@/lib/server/preferences";
-import { invalidInput, isUniqueViolation, isWriteConflict, notFound, unexpected, writeConflict, type ActionResult } from "@/lib/server/action-result";
+import { invalidInput, notFound, unexpected, type ActionResult } from "@/lib/server/action-result";
+import { Refuse, runSerializable } from "@/lib/server/transactions";
 import { attemptOutcomeMap, difficultyMap, platformMap } from "./data/mappers";
+import { findTrackedProblem } from "./lib/problems";
 import { problemSlug } from "./lib/urls";
 import { attemptSchema, DSA_LIMITS, isLoggableDate, logProblemSchema, parseProblemDetails } from "./lib/validation";
 
@@ -23,43 +25,14 @@ import { attemptSchema, DSA_LIMITS, isLoggableDate, logProblemSchema, parseProbl
  *  4. never updates or deletes shared catalog rows (insert-if-missing only),
  *  5. calls `refresh()` so the page re-renders with fresh data.
  * Caps and "log the same problem twice at once" are decided inside
- * SERIALIZABLE transactions; a request that loses such a race is retried, so
- * it adds its attempt to the problem the other request just created.
+ * SERIALIZABLE transactions (lib/server/transactions.ts); a request that loses
+ * such a race is retried, so it adds its attempt to the problem the other
+ * request just created.
  */
-
-const serializable = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } as const;
-
-type Refusal = { ok: false; message?: string; fieldErrors?: Record<string, string> };
-/** Thrown inside a transaction to abort it and return this result instead. */
-class Refuse extends Error {
-  constructor(readonly result: Refusal) {
-    super("refused");
-  }
-}
 
 const attemptCap = { ok: false, message: `You can log up to ${DSA_LIMITS.attemptsPerDay} attempts per day.` } as const;
 const problemCap = { ok: false, message: `You can track up to ${DSA_LIMITS.problemsPerUser} problems.` } as const;
 const futureDate = { ok: false, fieldErrors: { date: "Pick today or an earlier day." } } as const;
-
-const MAX_TRIES = 5;
-/** Short randomised backoff so racing transactions spread out instead of colliding again. */
-const backoff = (attempt: number) => new Promise((resolve) => setTimeout(resolve, 20 * attempt + Math.random() * 60));
-
-/** Run `work` in a serializable transaction, retrying races; map refusals and errors to results. */
-async function guarded(context: string, work: (tx: Prisma.TransactionClient) => Promise<void>): Promise<ActionResult> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await getDb().$transaction(work, serializable);
-      return { ok: true };
-    } catch (error) {
-      if (error instanceof Refuse) return error.result;
-      const race = isWriteConflict(error) || isUniqueViolation(error);
-      if (!race) return unexpected(error, context);
-      if (attempt >= MAX_TRIES) return writeConflict;
-      await backoff(attempt);
-    }
-  }
-}
 
 async function assertAttemptRoom(tx: Prisma.TransactionClient, userId: string, date: string, exceptId?: string) {
   const count = await tx.dsaAttempt.count({ where: { userId, solvedAt: fromDateKey(date), NOT: exceptId ? { id: exceptId } : undefined } });
@@ -71,10 +44,18 @@ async function isLoggableForUser(userId: string, date: string): Promise<boolean>
   return isLoggableDate(date, today);
 }
 
+/** Insert the catalog row if it's missing (never update it) and return its id. */
+async function catalogId(tx: Prisma.TransactionClient, row: Prisma.DsaProblemCreateManyInput): Promise<string> {
+  await tx.dsaProblem.createMany({ data: [row], skipDuplicates: true }); // ON CONFLICT DO NOTHING
+  const { id } = await tx.dsaProblem.findUniqueOrThrow({ where: { platform_slug: { platform: row.platform, slug: row.slug } }, select: { id: true } });
+  return id;
+}
+
 /**
- * Log a problem: find or add the catalog row (identity), find or create the
- * user's own copy, then add the attempt. If the user already tracks this
- * problem, its details are left as they are and only the attempt is added.
+ * Log a problem. If the user already tracks it (same catalog problem, or the
+ * same title on the same platform; see `findTrackedProblem`), only the attempt
+ * is added and its details stay as they are. Otherwise the catalog row is
+ * found or added (identity) and the user's own copy is created.
  */
 export async function logProblemAction(raw: unknown): Promise<ActionResult> {
   const parsed = logProblemSchema.safeParse(raw);
@@ -87,20 +68,25 @@ export async function logProblemAction(raw: unknown): Promise<ActionResult> {
   const slug = problemSlug(input.title, input.urlSlug);
   if (!slug) return { ok: false, fieldErrors: { title: "Use a title with letters or digits." } };
 
-  const result = await guarded("logProblem", async (tx) => {
-    // Shared catalog: insert if missing, never update (ON CONFLICT DO NOTHING).
-    await tx.dsaProblem.createMany({
-      data: [{ platform, slug, title: input.title, difficulty: difficultyMap.toDb(input.difficulty), topics: input.topics }],
-      skipDuplicates: true,
+  const result = await runSerializable("logProblem", async (tx) => {
+    const mine = await tx.dsaUserProblem.findMany({
+      where: { userId, problem: { platform } },
+      select: { id: true, problemId: true, title: true, url: true, problem: { select: { slug: true } } },
     });
-    const problem = await tx.dsaProblem.findUniqueOrThrow({ where: { platform_slug: { platform, slug } }, select: { id: true } });
+    const tracked = findTrackedProblem(
+      mine.map((p) => ({ ...p, platform: input.platform, slug: p.problem.slug })),
+      { platform: input.platform, title: input.title, urlSlug: input.urlSlug },
+    );
 
-    let userProblem = await tx.dsaUserProblem.findUnique({ where: { userId_problemId: { userId, problemId: problem.id } }, select: { id: true } });
-    if (!userProblem) {
+    let target: { id: string; problemId: string };
+    if (tracked) {
+      target = tracked;
+    } else {
       if ((await tx.dsaUserProblem.count({ where: { userId } })) >= DSA_LIMITS.problemsPerUser) throw new Refuse(problemCap);
-      userProblem = await tx.dsaUserProblem.create({
-        data: { userId, problemId: problem.id, title: input.title, difficulty: difficultyMap.toDb(input.difficulty), topics: input.topics, url: input.url },
-        select: { id: true },
+      const problemId = await catalogId(tx, { platform, slug, title: input.title, difficulty: difficultyMap.toDb(input.difficulty), topics: input.topics });
+      target = await tx.dsaUserProblem.create({
+        data: { userId, problemId, title: input.title, difficulty: difficultyMap.toDb(input.difficulty), topics: input.topics, url: input.url },
+        select: { id: true, problemId: true },
       });
     }
 
@@ -108,8 +94,8 @@ export async function logProblemAction(raw: unknown): Promise<ActionResult> {
     await tx.dsaAttempt.create({
       data: {
         userId,
-        problemId: problem.id,
-        userProblemId: userProblem.id,
+        problemId: target.problemId,
+        userProblemId: target.id,
         outcome: attemptOutcomeMap.toDb(input.outcome),
         solvedAt: fromDateKey(input.date),
         timeMinutes: input.timeMinutes,
@@ -120,41 +106,53 @@ export async function logProblemAction(raw: unknown): Promise<ActionResult> {
   return result;
 }
 
-/** Edit the user's own details of a problem. The platform (identity) can't change; the catalog is untouched. */
+/**
+ * Edit the user's own details of a problem. The platform can't change. A link
+ * to a DIFFERENT problem (its slug differs from this entry's identity) moves
+ * the entry, with its attempts, to that problem's catalog row, so the link and
+ * the identity always agree; refused if the user already tracks that problem.
+ * Catalog rows are never edited.
+ */
 export async function updateProblemAction(id: unknown, raw: unknown): Promise<ActionResult> {
   if (!isString(id)) return invalidInput;
   const userId = await getCurrentUserId();
-  const db = getDb();
 
-  const existing = await db.dsaUserProblem.findFirst({ where: { id, userId }, select: { problem: { select: { platform: true } } } });
+  const existing = await getDb().dsaUserProblem.findFirst({ where: { id, userId }, select: { problem: { select: { platform: true, slug: true } } } });
   if (!existing) return notFound;
   const parsed = parseProblemDetails(raw, platformMap.toUi(existing.problem.platform));
   if (!parsed.success) return { ok: false, fieldErrors: fieldErrors(parsed.error) };
-  const { title, difficulty, topics, url } = parsed.data;
+  const { title, difficulty, topics, url, urlSlug } = parsed.data;
+  const details = { title, difficulty: difficultyMap.toDb(difficulty), topics, url };
+  const moveTo = urlSlug !== null && urlSlug !== existing.problem.slug ? urlSlug : null;
 
-  try {
-    const { count } = await db.dsaUserProblem.updateMany({ where: { id, userId }, data: { title, difficulty: difficultyMap.toDb(difficulty), topics, url } });
-    if (count === 0) return notFound;
-  } catch (error) {
-    return unexpected(error, "updateProblem");
-  }
-  refresh();
-  return { ok: true };
+  const result = await runSerializable("updateProblem", async (tx) => {
+    let problemId: string | undefined;
+    if (moveTo) {
+      problemId = await catalogId(tx, { platform: existing.problem.platform, slug: moveTo, title, difficulty: details.difficulty, topics });
+      const clash = await tx.dsaUserProblem.findFirst({ where: { userId, problemId, NOT: { id } }, select: { title: true } });
+      if (clash) throw new Refuse({ ok: false, fieldErrors: { url: `That link is a problem you already track: “${clash.title}”.` } });
+    }
+    const { count } = await tx.dsaUserProblem.updateMany({ where: { id, userId }, data: { ...details, ...(problemId ? { problemId } : {}) } });
+    if (count === 0) throw new Refuse(notFound);
+    if (problemId) await tx.dsaAttempt.updateMany({ where: { userProblemId: id, userId }, data: { problemId } });
+  });
+  if (result.ok) refresh();
+  return result;
 }
 
-/** Flip the Revisit flag of one of the user's problems. */
-export async function toggleRevisitAction(id: unknown): Promise<ActionResult> {
-  if (!isString(id)) return invalidInput;
+/**
+ * Set (`revisit: true`) or clear the Revisit flag. The client sends the state
+ * it wants, not "flip it": repeating a request is harmless and two quick
+ * clicks can't cancel each other out.
+ */
+export async function setRevisitAction(id: unknown, revisit: unknown): Promise<ActionResult> {
+  if (!isString(id) || typeof revisit !== "boolean") return invalidInput;
   const userId = await getCurrentUserId();
-  const db = getDb();
-
-  const problem = await db.dsaUserProblem.findFirst({ where: { id, userId }, select: { revisit: true } });
-  if (!problem) return notFound;
   try {
-    const { count } = await db.dsaUserProblem.updateMany({ where: { id, userId }, data: { revisit: !problem.revisit } });
+    const { count } = await getDb().dsaUserProblem.updateMany({ where: { id, userId }, data: { revisit } });
     if (count === 0) return notFound;
   } catch (error) {
-    return unexpected(error, "toggleRevisit");
+    return unexpected(error, "setRevisit");
   }
   refresh();
   return { ok: true };
@@ -184,7 +182,7 @@ export async function addAttemptAction(userProblemId: unknown, raw: unknown): Pr
   const input = parsed.data;
   if (!(await isLoggableForUser(userId, input.date))) return futureDate;
 
-  const result = await guarded("addAttempt", async (tx) => {
+  const result = await runSerializable("addAttempt", async (tx) => {
     const problem = await tx.dsaUserProblem.findFirst({ where: { id: userProblemId, userId }, select: { problemId: true } });
     if (!problem) throw new Refuse(notFound);
     await assertAttemptRoom(tx, userId, input.date);
@@ -212,7 +210,7 @@ export async function updateAttemptAction(id: unknown, raw: unknown): Promise<Ac
   const input = parsed.data;
   if (!(await isLoggableForUser(userId, input.date))) return futureDate;
 
-  const result = await guarded("updateAttempt", async (tx) => {
+  const result = await runSerializable("updateAttempt", async (tx) => {
     const existing = await tx.dsaAttempt.findFirst({ where: { id, userId }, select: { id: true } });
     if (!existing) throw new Refuse(notFound);
     await assertAttemptRoom(tx, userId, input.date, id);
@@ -234,7 +232,7 @@ export async function deleteAttemptAction(id: unknown): Promise<ActionResult> {
   if (!isString(id)) return invalidInput;
   const userId = await getCurrentUserId();
 
-  const result = await guarded("deleteAttempt", async (tx) => {
+  const result = await runSerializable("deleteAttempt", async (tx) => {
     const attempt = await tx.dsaAttempt.findFirst({ where: { id, userId }, select: { userProblemId: true } });
     if (!attempt) throw new Refuse(notFound);
     const remaining = await tx.dsaAttempt.count({ where: { userId, userProblemId: attempt.userProblemId } });

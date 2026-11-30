@@ -107,23 +107,28 @@ export async function deleteProjectAction(id: unknown): Promise<ActionResult> {
   return { ok: true };
 }
 
-export async function toggleTaskAction(projectId: unknown, taskId: unknown): Promise<ActionResult> {
-  if (!isString(projectId) || !isString(taskId)) return invalidInput;
+/**
+ * Mark a task done (`done: true`) or not done. The client sends the state it
+ * wants, not "flip it": repeating a request is harmless and two quick clicks
+ * can't cancel each other out. Only a task not already in that state changes,
+ * so a repeated "done" keeps the original `completedAt`.
+ */
+export async function setTaskDoneAction(projectId: unknown, taskId: unknown, done: unknown): Promise<ActionResult> {
+  if (!isString(projectId) || !isString(taskId) || typeof done !== "boolean") return invalidInput;
   const userId = await getCurrentUserId();
   const db = getDb();
 
-  const task = await db.projectTask.findFirst({ where: { id: taskId, project: { id: projectId, userId } }, select: { done: true } });
+  const task = await db.projectTask.findFirst({ where: { id: taskId, project: { id: projectId, userId } }, select: { id: true } });
   if (!task) return notFound;
 
   try {
-    const done = !task.done;
     await db.$transaction([
-      db.projectTask.update({ where: { id: taskId }, data: { done, completedAt: done ? new Date() : null } }),
-      // Touch the project so it moves to the top of "recently updated".
-      db.project.update({ where: { id: projectId }, data: { updatedAt: new Date() } }),
+      db.projectTask.updateMany({ where: { id: taskId, projectId, done: !done }, data: { done, completedAt: done ? new Date() : null } }),
+      // Touch the project so it moves to the top of "recently updated" (scoped to the owner).
+      db.project.updateMany({ where: { id: projectId, userId }, data: { updatedAt: new Date() } }),
     ]);
   } catch (error) {
-    return unexpected(error, "toggleTask");
+    return unexpected(error, "setTaskDone");
   }
   refresh();
   return { ok: true };

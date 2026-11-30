@@ -1,14 +1,14 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { Prisma } from "@/lib/generated/prisma/client";
 import { addDays, fromDateKey, toDateKey } from "@/lib/dates";
 import { isString } from "@/lib/guards";
 import { fieldErrors } from "@/lib/validation/zod";
 import { getCurrentUserId } from "@/lib/server/current-user";
 import { getDb } from "@/lib/server/db";
 import { getUserToday } from "@/lib/server/preferences";
-import { invalidInput, isWriteConflict, notFound, unexpected, writeConflict, type ActionResult } from "@/lib/server/action-result";
+import { invalidInput, notFound, unexpected, type ActionResult } from "@/lib/server/action-result";
+import { Refuse, runSerializable } from "@/lib/server/transactions";
 import { goalCategoryMap } from "@/features/dashboard/data/mappers";
 import {
   carryOverInputSchema,
@@ -28,12 +28,11 @@ import {
  *  3. scopes every read and write by that user id, so another user's goal
  *     id simply isn't found,
  *  4. calls `refresh()` so the page re-renders with fresh data.
- * Create and carry-over check the daily cap inside a SERIALIZABLE transaction,
- * so two requests racing each other (e.g. a double-click) can't exceed it or
- * duplicate goals: Postgres aborts one of them, and we ask the user to retry.
+ * Create and carry-over check the daily cap inside a SERIALIZABLE transaction
+ * (lib/server/transactions.ts), so two requests racing each other (e.g. a
+ * double-click) can't exceed it or duplicate goals: Postgres aborts one, which
+ * is retried and re-checks against the other's result.
  */
-
-const serializable = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } as const;
 const capReached = { ok: false, message: `You can plan up to ${MAX_GOALS_PER_DAY} goals per day.` } as const;
 const outsideWindow = { ok: false, fieldErrors: { date: "Pick a day within a year of today." } } as const;
 
@@ -51,22 +50,15 @@ export async function createGoalAction(raw: unknown): Promise<ActionResult> {
   if (!(await inPlanningWindow(userId, date))) return outsideWindow;
   const day = fromDateKey(date);
 
-  try {
-    const created = await getDb().$transaction(async (tx) => {
-      const { _count, _max } = await tx.goal.aggregate({ where: { userId, date: day }, _count: true, _max: { position: true } });
-      if (_count >= MAX_GOALS_PER_DAY) return false;
-      await tx.goal.create({
-        data: { userId, title, category: goalCategoryMap.toDb(category), date: day, position: (_max.position ?? -1) + 1 },
-      });
-      return true;
-    }, serializable);
-    if (!created) return capReached;
-  } catch (error) {
-    if (isWriteConflict(error)) return writeConflict;
-    return unexpected(error, "createGoal");
-  }
-  refresh();
-  return { ok: true };
+  const result = await runSerializable("createGoal", async (tx) => {
+    const { _count, _max } = await tx.goal.aggregate({ where: { userId, date: day }, _count: true, _max: { position: true } });
+    if (_count >= MAX_GOALS_PER_DAY) throw new Refuse(capReached);
+    await tx.goal.create({
+      data: { userId, title, category: goalCategoryMap.toDb(category), date: day, position: (_max.position ?? -1) + 1 },
+    });
+  });
+  if (result.ok) refresh();
+  return result;
 }
 
 export async function updateGoalAction(id: unknown, raw: unknown): Promise<ActionResult> {
@@ -102,21 +94,25 @@ export async function deleteGoalAction(id: unknown): Promise<ActionResult> {
   return { ok: true };
 }
 
-/** Tick or untick a goal. */
-export async function toggleGoalAction(id: unknown): Promise<ActionResult> {
-  if (!isString(id)) return invalidInput;
+/**
+ * Tick (`completed: true`) or untick a goal. The client sends the state it
+ * wants, not "flip it": repeating a request is harmless, and two quick clicks
+ * can't cancel each other out. Only a goal not already in that state changes,
+ * so a repeated tick keeps the original `completedAt`.
+ */
+export async function setGoalCompletedAction(id: unknown, completed: unknown): Promise<ActionResult> {
+  if (!isString(id) || typeof completed !== "boolean") return invalidInput;
   const userId = await getCurrentUserId();
   const db = getDb();
 
-  const goal = await db.goal.findFirst({ where: { id, userId }, select: { completed: true } });
-  if (!goal) return notFound;
-
   try {
-    const completed = !goal.completed;
-    const { count } = await db.goal.updateMany({ where: { id, userId }, data: { completed, completedAt: completed ? new Date() : null } });
-    if (count === 0) return notFound;
+    const { count } = await db.goal.updateMany({
+      where: { id, userId, completed: !completed },
+      data: { completed, completedAt: completed ? new Date() : null },
+    });
+    if (count === 0 && (await db.goal.count({ where: { id, userId } })) === 0) return notFound;
   } catch (error) {
-    return unexpected(error, "toggleGoal");
+    return unexpected(error, "setGoalCompleted");
   }
   refresh();
   return { ok: true };
@@ -163,29 +159,24 @@ export async function carryOverGoalsAction(raw: unknown): Promise<ActionResult> 
   const day = fromDateKey(date);
   const previousDay = fromDateKey(addDays(date, -1));
 
-  try {
-    await getDb().$transaction(async (tx) => {
-      const rows = await tx.goal.findMany({
-        where: { userId, date: { in: [previousDay, day] } },
-        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-        select: { title: true, category: true, completed: true, date: true, position: true },
-      });
-      const target = rows.filter((g) => toDateKey(g.date) === date);
-      const source = rows
-        .filter((g) => toDateKey(g.date) !== date)
-        .map((g) => ({ title: g.title, category: goalCategoryMap.toUi(g.category), completed: g.completed }));
-      const copies = planCarryOver(source, target);
-      if (copies.length === 0) return;
+  const result = await runSerializable("carryOverGoals", async (tx) => {
+    const rows = await tx.goal.findMany({
+      where: { userId, date: { in: [previousDay, day] } },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: { title: true, category: true, completed: true, date: true, position: true },
+    });
+    const target = rows.filter((g) => toDateKey(g.date) === date);
+    const source = rows
+      .filter((g) => toDateKey(g.date) !== date)
+      .map((g) => ({ title: g.title, category: goalCategoryMap.toUi(g.category), completed: g.completed }));
+    const copies = planCarryOver(source, target);
+    if (copies.length === 0) return;
 
-      const start = target.reduce((max, g) => Math.max(max, g.position), -1) + 1;
-      await tx.goal.createMany({
-        data: copies.map((g, i) => ({ userId, title: g.title, category: goalCategoryMap.toDb(g.category), date: day, position: start + i })),
-      });
-    }, serializable);
-  } catch (error) {
-    if (isWriteConflict(error)) return writeConflict;
-    return unexpected(error, "carryOverGoals");
-  }
-  refresh();
-  return { ok: true };
+    const start = target.reduce((max, g) => Math.max(max, g.position), -1) + 1;
+    await tx.goal.createMany({
+      data: copies.map((g, i) => ({ userId, title: g.title, category: goalCategoryMap.toDb(g.category), date: day, position: start + i })),
+    });
+  });
+  if (result.ok) refresh();
+  return result;
 }

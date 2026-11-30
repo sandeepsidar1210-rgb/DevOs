@@ -6,6 +6,7 @@ import {
   averageSolveTime,
   countByDifficulty,
   filterProblems,
+  findTrackedProblem,
   knownTopics,
   problemStatus,
   problemSummary,
@@ -152,5 +153,36 @@ describe("filters, sorting, topics", () => {
   });
   it("lists known topics once each", () => {
     expect(knownTopics(list)).toEqual(["Arrays", "DP"]);
+  });
+});
+
+describe("findTrackedProblem (the same rule on client and server)", () => {
+  const mine = [
+    { platform: "LeetCode" as const, slug: "two-sum", title: "Two Sum", url: "https://leetcode.com/problems/two-sum/" },
+    { platform: "LeetCode" as const, slug: "two-sum-ii", title: "Two Sum II", url: null }, // logged by title only
+    { platform: "Codeforces" as const, slug: "1352a", title: "Sum of Round Numbers", url: null },
+  ];
+  const find = (platform: "LeetCode" | "Codeforces", title: string, urlSlug: string | null) => findTrackedProblem(mine, { platform, title, urlSlug })?.slug ?? null;
+
+  it("matches the catalog identity (link slug, else title slug)", () => {
+    expect(find("LeetCode", "Anything", "two-sum")).toBe("two-sum");
+    expect(find("LeetCode", "Two Sum", null)).toBe("two-sum");
+  });
+
+  it("matches by title when a problem logged by title is later logged by link", () => {
+    expect(find("LeetCode", "Two Sum II", "two-sum-ii-input-array-is-sorted")).toBe("two-sum-ii");
+    expect(find("LeetCode", "two sum ii", null)).toBe("two-sum-ii");
+  });
+
+  it("doesn't merge two different links that share a title", () => {
+    const linked = [{ platform: "LeetCode" as const, slug: "range-sum-query-immutable", title: "Range Sum Query", url: "https://leetcode.com/problems/range-sum-query-immutable/" }];
+    expect(findTrackedProblem(linked, { platform: "LeetCode", title: "Range Sum Query", urlSlug: "range-sum-query-mutable" })).toBeNull();
+    expect(findTrackedProblem(linked, { platform: "LeetCode", title: "Range Sum Query", urlSlug: null })?.slug).toBe("range-sum-query-immutable");
+  });
+
+  it("never matches across platforms or on an empty title", () => {
+    expect(find("Codeforces", "Two Sum", null)).toBeNull();
+    expect(find("LeetCode", "Sum of Round Numbers", null)).toBeNull();
+    expect(find("LeetCode", "???", null)).toBeNull();
   });
 });
