@@ -15,13 +15,14 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 import { addDays, fromDateKey, todayKey } from "@/lib/dates";
 import { activityCategoryMap, goalCategoryMap } from "@/features/dashboard/data/mappers";
-import { difficultyMap, platformMap, problemStatusMap } from "@/features/dsa/data/mappers";
+import { difficultyMap, platformMap } from "@/features/dsa/data/mappers";
 import { prepAreaMap, stageMap } from "@/features/internships/data/mappers";
 import { projectStatusMap } from "@/features/projects/data/mappers";
 import { skillCategoryMap } from "@/features/skills/data/mappers";
 import { DEMO_USER_EMAIL } from "@/lib/server/demo-user";
 import { sampleDashboardData } from "./seed-data/dashboard";
 import { sampleProblems } from "./seed-data/dsa";
+import { slugify } from "@/features/dsa/lib/urls";
 import { sampleApplications, samplePrepItems } from "./seed-data/internships";
 import { sampleProjects } from "./seed-data/projects";
 import { sampleSkills } from "./seed-data/skills";
@@ -50,7 +51,7 @@ const offsetDays = Math.round((fromDateKey(today).getTime() - fromDateKey(SEED_A
 /** Move a seed date (YYYY-MM-DD or ISO datetime) forward so the demo looks current. */
 const shiftKey = (key: string) => addDays(key.slice(0, 10), offsetDays);
 const shiftDateTime = (iso: string) => new Date(new Date(iso).getTime() + offsetDays * 86_400_000);
-const slugify = (title: string) => title.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Same rule the app uses to find catalog problems (features/dsa/lib/urls.ts).
 
 async function main() {
   // Since Milestone 4 the first real account adopts the demo data. Once real
@@ -118,7 +119,7 @@ async function main() {
     })),
   });
 
-  // DSA: shared problem catalog (upsert) + this user's attempts
+  // DSA: shared catalog (identity, upsert) → the user's own copy → one solved attempt (M5b).
   for (const p of sampleProblems) {
     const platform = platformMap.toDb(p.platform);
     const problem = await db.dsaProblem.upsert({
@@ -126,17 +127,24 @@ async function main() {
       update: {},
       create: { platform, slug: slugify(p.title), title: p.title, difficulty: difficultyMap.toDb(p.difficulty), topics: p.topics },
     });
+    const userProblem = await db.dsaUserProblem.create({
+      data: {
+        userId: user.id,
+        problemId: problem.id,
+        title: p.title,
+        difficulty: difficultyMap.toDb(p.difficulty),
+        topics: p.topics,
+        revisit: p.status === "Revisit",
+      },
+    });
     await db.dsaAttempt.create({
       data: {
         userId: user.id,
         problemId: problem.id,
-        // Each attempt owns its displayed details (M5 decision 1), copied from the catalog.
-        title: problem.title,
-        difficulty: problem.difficulty,
-        topics: problem.topics,
+        userProblemId: userProblem.id,
+        outcome: "SOLVED",
         solvedAt: fromDateKey(shiftKey(p.solvedAt)),
         timeMinutes: p.timeMinutes,
-        status: problemStatusMap.toDb(p.status),
       },
     });
   }

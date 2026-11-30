@@ -2,8 +2,8 @@ import "server-only";
 import { addDays, fromDateKey, startOfDayInZone, toDateKey, todayKey } from "@/lib/dates";
 import type { Preferences } from "@/lib/settings/preferences";
 import { getDb } from "@/lib/server/db";
-import { getProblems } from "@/features/dsa/data/get-problems";
-import { solvedInLastDays } from "@/features/dsa/lib/stats";
+import { getUserProblems } from "@/features/dsa/data/queries";
+import { solvedInLastDays, solvedProblems } from "@/features/dsa/lib/problems";
 import { countTasksCompletedBetween, getProjects } from "@/features/projects/data/queries";
 import { isActive } from "@/features/projects/lib/progress";
 import { formatChange, percentChange } from "@/features/reports/lib/compare";
@@ -33,7 +33,7 @@ export async function getDashboardData(userId: string, preferences: Preferences,
     }),
     // Every day with any activity, for streaks.
     db.activityLog.groupBy({ by: ["date"], where: { userId, minutes: { gt: 0 } } }),
-    getProblems(userId),
+    getUserProblems(userId),
     getProjects(userId),
     // completedAt is a timestamp: bound it by the user's local midnights.
     countTasksCompletedBetween(userId, startOfDayInZone(weekStart, timeZone), startOfDayInZone(addDays(today, 1), timeZone)),
@@ -70,7 +70,7 @@ export async function getDashboardData(userId: string, preferences: Preferences,
       {
         id: "dsaSolved",
         label: "DSA solved",
-        value: String(problems.length),
+        value: String(solvedProblems(problems).length),
         change: `+${solvedThisWeek} this week`,
         trend: solvedThisWeek > 0 ? "up" : "neutral",
       },

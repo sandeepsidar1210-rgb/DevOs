@@ -29,13 +29,16 @@ export function isDateKey(value: unknown): value is string {
 /** Whether `timeZone` is an IANA zone this runtime knows (e.g. "Asia/Kolkata"). */
 export function isValidTimeZone(timeZone: unknown): timeZone is string {
   if (typeof timeZone !== "string" || timeZone.length === 0 || timeZone.length > 64) return false;
+  if (validZones.has(timeZone)) return true;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone });
+    validZones.add(timeZone); // only VALID zones are cached: a bounded set (~600)
     return true;
   } catch {
     return false;
   }
 }
+const validZones = new Set<string>();
 
 /**
  * Today's date key in `timeZone` (default UTC). Pass `now` for tests.
@@ -53,22 +56,41 @@ export function todayKey(timeZone: string = "UTC", now: Date = new Date()): stri
 export function dateKeyInZone(instant: Date | string, timeZone: string): string {
   const zone = isValidTimeZone(timeZone) ? timeZone : "UTC";
   const date = typeof instant === "string" ? new Date(instant) : instant;
+  return dayFormatter(zone).format(date);
+}
+
+// Creating an Intl.DateTimeFormat is expensive; keep one per zone (a few at most per process).
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+const partsFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dayFormatter(zone: string): Intl.DateTimeFormat {
+  let f = dayFormatters.get(zone);
   // en-CA formats as YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  if (!f) dayFormatters.set(zone, (f = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" })));
+  return f;
+}
+
+function partsFormatter(zone: string): Intl.DateTimeFormat {
+  let f = partsFormatters.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    partsFormatters.set(zone, f);
+  }
+  return f;
 }
 
 /** Minutes `timeZone` is ahead of UTC at `instant` (Asia/Kolkata → 330). */
 function zoneOffsetMinutes(instant: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(instant);
+  const parts = partsFormatter(timeZone).formatToParts(instant);
   const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
   const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
   return Math.round((asUtc - Math.floor(instant.getTime() / 1000) * 1000) / 60_000);

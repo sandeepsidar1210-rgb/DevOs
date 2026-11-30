@@ -6,8 +6,10 @@
  *
  * Prints per-table row counts, applied migrations, and a fingerprint of how
  * every DSA entry DISPLAYS (title, difficulty, topics, date, minutes, status).
- * Before M5 those details come from the catalog; after M5 from the attempt
- * itself. Equal fingerprints = the DSA log looks identical. Only SELECTs.
+ * The details come from wherever the live schema keeps them: the catalog
+ * (before M5), the attempt (M5a), or the user's own problem (M5b, with the
+ * status computed as the app shows it). Equal fingerprints = the DSA log
+ * looks identical. Only SELECTs.
  */
 import { createHash } from "node:crypto";
 import { Client } from "pg";
@@ -26,7 +28,7 @@ if (target === "test" && (url === process.env.DIRECT_URL || url === process.env.
 
 const TABLES = [
   "users", "sessions", "accounts", "verifications", "projects", "project_tasks", "skills",
-  "dsa_problems", "dsa_attempts", "applications", "prep_items", "goals", "activity_logs", "user_settings",
+  "dsa_problems", "dsa_attempts", "applications", "prep_items", "goals", "activity_logs", "user_settings", "dsa_user_problems",
 ];
 
 async function main() {
@@ -40,19 +42,30 @@ async function main() {
     const migrations = (await c.query(`select migration_name from _prisma_migrations where finished_at is not null and rolled_back_at is null order by migration_name`)).rows.map((r) => r.migration_name);
 
     // How each DSA entry is DISPLAYED, whichever schema is live.
+    const hasUserProblems = await exists("dsa_user_problems");
     const hasOwnDetails = (await c.query(`select count(*)::int n from information_schema.columns where table_name='dsa_attempts' and column_name='title'`)).rows[0].n === 1;
-    const dsaRows = (
-      await c.query(
-        hasOwnDetails
-          ? `select a.id, a.title, a.difficulty::text, array_to_string(a.topics, '|') topics, a."solvedAt"::text d, a."timeMinutes" m, a.status::text s from dsa_attempts a order by a.id`
-          : `select a.id, p.title, p.difficulty::text, array_to_string(p.topics, '|') topics, a."solvedAt"::text d, a."timeMinutes" m, a.status::text s from dsa_attempts a join dsa_problems p on p.id = a."problemId" order by a.id`,
-      )
-    ).rows;
+    const source = hasUserProblems ? "userProblem" : hasOwnDetails ? "attempt" : "catalog";
+    const sql = {
+      // M5b: details + Revisit on the user's problem; status as the app computes it.
+      userProblem: `select a.id, up.title, up.difficulty::text, array_to_string(up.topics, '|') topics, a."solvedAt"::text d, a."timeMinutes" m,
+          case when up.revisit then 'REVISIT'
+               when exists (select 1 from dsa_attempts x where x."userProblemId" = up.id and x.outcome in ('SOLVED', 'SOLVED_WITH_HELP')) then 'SOLVED'
+               else 'UNSOLVED' end s
+        from dsa_attempts a join dsa_user_problems up on up.id = a."userProblemId" order by a.id`,
+      attempt: `select a.id, a.title, a.difficulty::text, array_to_string(a.topics, '|') topics, a."solvedAt"::text d, a."timeMinutes" m, a.status::text s from dsa_attempts a order by a.id`,
+      catalog: `select a.id, p.title, p.difficulty::text, array_to_string(p.topics, '|') topics, a."solvedAt"::text d, a."timeMinutes" m, a.status::text s from dsa_attempts a join dsa_problems p on p.id = a."problemId" order by a.id`,
+    }[source];
+    const dsaRows = (await c.query(sql)).rows;
     const fingerprint = createHash("sha256").update(JSON.stringify(dsaRows)).digest("hex").slice(0, 16);
-    const nullDetails = hasOwnDetails ? (await c.query(`select count(*)::int n from dsa_attempts where title is null or difficulty is null`)).rows[0].n : "n/a";
+    const nullDetails =
+      source === "userProblem"
+        ? (await c.query(`select count(*)::int n from dsa_attempts a left join dsa_user_problems up on up.id = a."userProblemId" where up.id is null or up.title is null`)).rows[0].n
+        : source === "attempt"
+          ? (await c.query(`select count(*)::int n from dsa_attempts where title is null or difficulty is null`)).rows[0].n
+          : "n/a";
 
     const host = new URL(url!).hostname.split(".")[0].replace(/^(ep-[a-z]+-[a-z]+).*/, "$1…");
-    console.log(JSON.stringify({ target, host, migrations, counts, dsa: { source: hasOwnDetails ? "attempt" : "catalog", rows: dsaRows.length, fingerprint, nullDetails } }, null, 1));
+    console.log(JSON.stringify({ target, host, migrations, counts, dsa: { source, rows: dsaRows.length, fingerprint, nullDetails } }, null, 1));
   } finally {
     await c.end();
   }

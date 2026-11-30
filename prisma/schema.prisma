@@ -36,6 +36,7 @@ model User {
   settings     UserSettings?
   projects     Project[]
   skills       Skill[]
+  dsaProblems  DsaUserProblem[]
   dsaAttempts  DsaAttempt[]
   applications Application[]
   prepItems    PrepItem[]
@@ -216,12 +217,23 @@ enum Difficulty {
   HARD
 }
 
+/// Deprecated since M5b (only on the deprecated dsa_attempts.status column):
+/// "Revisit" is now DsaUserProblem.revisit.
 enum ProblemStatus {
   SOLVED
   REVISIT
 }
 
-/// Shared catalog: one row per real problem, reused by every user.
+/// The result of one attempt (M5b decision C).
+enum AttemptOutcome {
+  SOLVED
+  SOLVED_WITH_HELP
+  NOT_SOLVED
+}
+
+/// Shared catalog: IDENTITY only (platform + slug), one row per real problem.
+/// Users only ever insert into it (find-or-create); nobody edits or deletes rows,
+/// and nobody sees its title/difficulty/topics (each user has their own copy).
 model DsaProblem {
   id         String     @id @default(cuid())
   platform   Platform
@@ -230,31 +242,67 @@ model DsaProblem {
   difficulty Difficulty
   topics     String[]
 
-  attempts DsaAttempt[]
+  userProblems DsaUserProblem[]
+  attempts     DsaAttempt[]
 
   @@unique([platform, slug])
   @@map("dsa_problems")
 }
 
-/// A user's log entry. Since M5 the entry OWNS its displayed details (title,
-/// difficulty, topics); the catalog link (problemId) is identity only and is
-/// never edited by users (decision 1 in docs/milestones/05-plan.md).
-model DsaAttempt {
-  id          String        @id @default(cuid())
-  userId      String
-  problemId   String
-  title       String
-  difficulty  Difficulty
-  topics      String[]      @default([])
-  solvedAt    DateTime      @db.Date
-  timeMinutes Int
-  status      ProblemStatus @default(SOLVED)
-  createdAt   DateTime      @default(now())
+/// A user's own copy of a problem (M5b decision A): the details they see and
+/// edit, plus their Revisit flag. One per user per catalog problem.
+model DsaUserProblem {
+  id         String     @id @default(cuid())
+  userId     String
+  problemId  String
+  title      String
+  difficulty Difficulty
+  topics     String[]   @default([])
+  /// Optional link on the platform's own domain (M5b decision D).
+  url        String?
+  revisit    Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
 
-  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  problem DsaProblem @relation(fields: [problemId], references: [id], onDelete: Restrict)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem  DsaProblem   @relation(fields: [problemId], references: [id], onDelete: Restrict)
+  attempts DsaAttempt[]
+
+  @@unique([userId, problemId])
+  /// Target of the attempts' composite foreign key (an attempt can only belong to its own user's problem).
+  @@unique([id, userId])
+  @@index([problemId])
+  @@map("dsa_user_problems")
+}
+
+/// One attempt at a problem: when, how long, and the outcome.
+model DsaAttempt {
+  id            String         @id @default(cuid())
+  userId        String
+  /// The catalog problem (same as the user problem's); kept for catalog-level analytics.
+  problemId     String
+  userProblemId String
+  outcome       AttemptOutcome @default(SOLVED)
+  solvedAt      DateTime       @db.Date
+  timeMinutes   Int
+  createdAt     DateTime       @default(now())
+
+  /// Deprecated since M5b: details live on DsaUserProblem. Kept with their data, no longer read or written.
+  title      String?
+  /// Deprecated since M5b (see title).
+  difficulty Difficulty?
+  /// Deprecated since M5b (see title).
+  topics     String[]      @default([])
+  /// Deprecated since M5b: Revisit is DsaUserProblem.revisit, the result is `outcome`.
+  status     ProblemStatus @default(SOLVED)
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem     DsaProblem     @relation(fields: [problemId], references: [id], onDelete: Restrict)
+  /// Composite FK: the database refuses an attempt on another user's problem.
+  userProblem DsaUserProblem @relation(fields: [userProblemId, userId], references: [id, userId], onDelete: Cascade)
 
   @@index([userId, solvedAt])
+  @@index([userProblemId])
   @@map("dsa_attempts")
 }
 

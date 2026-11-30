@@ -4,9 +4,22 @@
  * when the seed runs, so the demo always looks current.
  * Problem titles are real, well-known practice problems; the log is invented.
  */
-import type { ProblemLog } from "@/features/dsa/types";
+import type { Difficulty, Platform } from "@/features/dsa/types";
 
-export const sampleProblems: ProblemLog[] = [
+/** One seeded entry: a problem solved once ("Revisit" = solved, flagged to practise again). */
+export interface SampleProblem {
+  id: string;
+  title: string;
+  platform: Platform;
+  difficulty: Difficulty;
+  topics: string[];
+  /** ISO date `YYYY-MM-DD`. */
+  solvedAt: string;
+  timeMinutes: number;
+  status: "Solved" | "Revisit";
+}
+
+export const sampleProblems: SampleProblem[] = [
   { id: "d1", title: "Two Sum", platform: "LeetCode", difficulty: "Easy", topics: ["Arrays", "Hashing"], solvedAt: "2026-11-01", timeMinutes: 10, status: "Solved" },
   { id: "d2", title: "Valid Anagram", platform: "LeetCode", difficulty: "Easy", topics: ["Hashing"], solvedAt: "2026-11-02", timeMinutes: 8, status: "Solved" },
   { id: "d3", title: "Group Anagrams", platform: "LeetCode", difficulty: "Medium", topics: ["Hashing"], solvedAt: "2026-11-02", timeMinutes: 22, status: "Solved" },

@@ -1,6 +1,6 @@
-import type { Difficulty as DbDifficulty, Platform as DbPlatform, ProblemStatus as DbProblemStatus } from "@/lib/generated/prisma/enums";
+import type { AttemptOutcome as DbAttemptOutcome, Difficulty as DbDifficulty, Platform as DbPlatform } from "@/lib/generated/prisma/enums";
 import { enumMap } from "@/lib/enum-map";
-import type { Difficulty, Platform, ProblemStatus } from "../types";
+import type { AttemptOutcome, Difficulty, Platform } from "../types";
 
 export const difficultyMap = enumMap<DbDifficulty, Difficulty>({ EASY: "Easy", MEDIUM: "Medium", HARD: "Hard" });
 
@@ -11,4 +11,8 @@ export const platformMap = enumMap<DbPlatform, Platform>({
   HACKERRANK: "HackerRank",
 });
 
-export const problemStatusMap = enumMap<DbProblemStatus, ProblemStatus>({ SOLVED: "Solved", REVISIT: "Revisit" });
+export const attemptOutcomeMap = enumMap<DbAttemptOutcome, AttemptOutcome>({
+  SOLVED: "Solved",
+  SOLVED_WITH_HELP: "Solved with help",
+  NOT_SOLVED: "Not solved",
+});

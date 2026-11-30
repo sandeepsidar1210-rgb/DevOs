@@ -17,6 +17,9 @@ vi.mock("@/lib/server/current-user", () => ({
   getCurrentUser: async () => null,
 }));
 
+// Each test makes several round-trips to a remote database; 5 s (the default) is too tight.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 const testUrl = resolveTestDatabaseUrl();
 const SCOPE = "settings";
 
