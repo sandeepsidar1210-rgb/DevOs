@@ -15,5 +15,8 @@ export default defineConfig({
     environment: "node",
     include: ["**/*.test.ts"],
     exclude: ["node_modules/**", ".next/**"],
+    // Integration suites each open their own connections to a remote Neon
+    // branch; one worker per CPU core caused intermittent connect timeouts.
+    maxWorkers: 3,
   },
 });
