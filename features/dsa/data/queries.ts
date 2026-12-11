@@ -44,7 +44,7 @@ export async function getUserProblems(userId: string): Promise<UserProblem[]> {
 }
 
 /** Database values of the outcomes that count as solved (same rule as `isSolvedOutcome`). */
-const SOLVED_OUTCOMES = attemptOutcomes.filter(isSolvedOutcome).map(attemptOutcomeMap.toDb);
+export const SOLVED_OUTCOMES = attemptOutcomes.filter(isSolvedOutcome).map(attemptOutcomeMap.toDb);
 
 /**
  * Just the two numbers the dashboard shows, counted in SQL instead of loading

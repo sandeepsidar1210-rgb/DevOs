@@ -28,7 +28,7 @@ interface ActivityFormDialogProps {
   defaultDate: string;
   /** Today in the user's time zone (latest allowed date). */
   today: string;
-  /** First day the dashboard shows (older entries are saved but not listed there). */
+  /** First day the dashboard shows (older entries are listed in Reports). */
   windowStart: string;
   projects: ProjectOption[];
 }
@@ -107,7 +107,7 @@ function ActivityForm({ entry, defaultDate, today, windowStart, projects, onDone
   }
 
   const olderThanWindow = values.date !== "" && values.date < windowStart;
-  const dateHint = olderThanWindow ? "Older than 14 days: it's saved and counts toward your history, but the dashboard only lists the last 14 days." : undefined;
+  const dateHint = olderThanWindow ? "Older than 14 days: the dashboard won't list it, but you'll find it in Reports, under Time history." : undefined;
   const durationError = errors.minutes || undefined;
 
   return (

@@ -1,8 +1,8 @@
 export type ReportGranularity = "weekly" | "monthly";
 
 /**
- * Totals for one week or month. In Milestone 8 these are computed with SQL
- * aggregates over `ActivityLog`, `DsaAttempt`, `ProjectTask` and `Goal`.
+ * Totals for one week or month, derived from activity, attempts, tasks and
+ * goals (lib/aggregate.ts).
  */
 export interface ReportPeriod {
   /** ISO date of the first day of the period. */
