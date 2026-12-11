@@ -1,7 +1,7 @@
 # DevOS — Architecture & Planning
 
 > Living document. Updated at the end of every milestone.
-> Last updated: Milestone 4 (Authentication).
+> Last updated: Milestone 5 (Goals, DSA & Activity).
 
 ---
 
@@ -46,7 +46,7 @@ devos/
 │  ├─ layout/                   # App shell pieces: Sidebar, Topbar, MobileNav
 │  ├─ layout/                   # (also: command palette, user menu)
 │  └─ shared/                   # App-wide composites: PageHeader, StatCard, SectionCard, EmptyState, SegmentedControl…
-├─ features/                    # One folder per product module (dashboard, dsa, projects, skills, internships, reports)
+├─ features/                    # One folder per product module (dashboard, goals, activity, dsa, projects, skills, internships, reports, settings)
 │  └─ dsa/
 │     ├─ components/            # Widgets used only by this module
 │     ├─ data/                  # server-only queries + enum mappers
@@ -97,7 +97,7 @@ Principles:
 2. **One data-access layer.** UI never calls Prisma or `fetch` directly; it calls functions like `getDashboardData()` or a feature store's actions (`projectActions.create(...)`). Today those return sample data or use localStorage; later they query the DB — the components don't change.
 
    **Data layer (Milestone 3):** each feature has server-only queries in `features/<module>/data/` (always filtered by `userId`), enum mappers, and Server Actions in `features/<module>/actions.ts`. Pages render a static shell and stream user data inside `<Suspense>` (Partial Prerendering). `lib/server/current-user.ts` is the single place that decides whose data a request sees: it validates the Better Auth session on every request (`proxy.ts` only does an optimistic cookie check).
-3. **Mutations via Server Actions**, validated with a schema (Zod, added when we first need it) and always re-checking the session.
+3. **Mutations via Server Actions**, validated with a schema (Zod since M5; Projects and Skills keep their earlier hand-written validators) and always re-checking the session. Per-day caps run in SERIALIZABLE transactions with retry (`lib/server/transactions.ts`), so parallel requests can't exceed them.
 4. **External APIs are synced, not called per page view.** GitHub data is fetched in the background and stored, so the dashboard reads from our DB (fast, rate-limit friendly).
 5. **AI is an enhancement.** The Claude mentor reads a summary of the user's own data and produces suggestions; the app works fully without it.
 
@@ -109,7 +109,7 @@ Principles:
 | --- | --- | --- | --- | --- |
 | 1 | **Dashboard** | Command center: overview stats, coding activity, today's goals, recent projects, weekly progress. Aggregates every other module. | Reads from all modules | All |
 | 2 | **GitHub Analytics** | Connect GitHub, sync repos/commits/PRs, contribution heatmap, language breakdown, streaks. | `GitHubAccount`, `Repository`, `ContributionDay` | Auth, GitHub API |
-| 3 | **DSA Tracker** | Log solved problems (platform, difficulty, topic, time taken), revision queue, topic coverage. | `DsaProblem`, `DsaAttempt` | Auth |
+| 3 | **DSA Tracker** | Log solved problems (platform, difficulty, topic, time taken), revision queue, topic coverage. | `DsaProblem`, `DsaUserProblem`, `DsaAttempt` | Auth |
 | 4 | **Project Manager** | Personal projects with status, tech stack, tasks, links to repos. | `Project`, `ProjectTask` | Auth, (optional) GitHub |
 | 5 | **Skill Tracker** | Skills with self-assessed level, evidence (projects/problems), learning resources. | `Skill`, `UserSkill`, `LearningGoal` | Auth |
 | 6 | **AI Developer Mentor** | Chat + generated weekly insights using the user's own stats. | `MentorConversation`, `MentorMessage`, `Insight` | All data, Claude API |
@@ -140,9 +140,11 @@ User ─┬─< Session / Account      (Better Auth tables)
 
 Notes on key decisions:
 
-- `DsaProblem` is **shared** (one row per real problem) while `DsaAttempt` is per-user. This avoids duplicating "Two Sum" a thousand times and enables future "popular problems" features.
-- **Implemented (M3) as a per-user `Skill` table** (name, category, level, target) instead of a shared `Skill` + `UserSkill` join. A shared catalog adds nothing until there are cross-user features; it can be introduced by a migration later. DSA *does* use the shared-catalog pattern (`dsa_problems` + `dsa_attempts`).
+- `DsaProblem` is a **shared catalog holding identity only** (platform + slug) and is never user-edited. Since M5 each user's own title, difficulty, topics and Revisit flag live in `DsaUserProblem`, with one `DsaAttempt` per try, so one user's input never shows up in another's log.
+- **Implemented (M3) as a per-user `Skill` table** (name, category, level, target) instead of a shared `Skill` + `UserSkill` join. A shared catalog adds nothing until there are cross-user features; it can be introduced by a migration later. DSA keeps a shared catalog for identity only (above).
 - `ActivityLog` is the single source of truth for "time coded", whatever the source. Reports are **derived** from it with SQL aggregates rather than stored, until performance says otherwise.
+- **`UserSettings` (M5)** holds the IANA time zone and weekly targets; a missing row means defaults.
+- **`ActivityLog.projectId` (M5)** is a plain FK (`ON DELETE SET NULL`), so the Server Action checks that the project belongs to the user.
 - `ContributionDay` has a unique index on `(githubAccountId, date)` so re-syncing is an idempotent upsert.
 - Enums (`Difficulty`, `ProjectStatus`, `ApplicationStage`) live in Prisma so invalid states can't be stored.
 - GitHub access tokens are stored by Better Auth's `Account` table, never in client-visible fields.
@@ -202,7 +204,7 @@ See [`ROADMAP.md`](./ROADMAP.md).
 | **Cache Components rules** (Next 16): uncached/request data outside `<Suspense>` errors at build time. | ✅ Applied in M3: static shell + `<Suspense>` sections; `connection()` in `getCurrentUserId` keeps user data request-time; Server Actions call `refresh()`. `"use cache"` + `cacheTag` reserved for shared data later. |
 | **Charts are client-only** (Recharts uses the DOM). | Chart components are small `"use client"` leaves that receive data as props from a Server Component. |
 | **GitHub rate limits** (5,000 req/h per token). | Background sync into our DB, conditional requests (ETags), incremental sync by `since`. |
-| **Time zones** for streaks and "today". | Store timestamps in UTC; store the user's IANA time zone; compute day buckets in that zone. |
+| **Time zones** for streaks and "today". | ✅ Applied in M5: timestamps in UTC, calendar days as `DATE`, "today" and "this week" computed in the user's IANA time zone (`lib/dates.ts`). |
 | **AI cost & latency.** | Stream responses, cache weekly insights, cap tokens, run on demand rather than on every page view. |
 | **Keeping sample data honest.** | All sample data lives in `features/*/data/sample-*.ts`, is typed with the real domain types, and the UI shows a visible "Sample data" badge until real data replaces it. |
 | **Scope creep.** | Strict milestones; each ends with lint + tests + build + browser check + doc update. |

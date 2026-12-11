@@ -9,8 +9,8 @@ Each milestone ends with: `npm run lint`, `npm run build`, a browser check, and 
 | 2b | **Projects & Skills CRUD (localStorage)** | Create/edit/delete, search and persistence for Projects and Skills, as a bridge until the database exists. | ✅ Done |
 | 3 | **Database** | PostgreSQL + Prisma schema (see ARCHITECTURE §5), migrations, seed script, data-access layer replacing sample data **and the localStorage stores** (with a one-time import of browser data). | ✅ Done |
 | 4 | **Authentication** | Better Auth (email + GitHub OAuth), protected routes, per-user data scoping. Replaces the demo user in `lib/server/current-user.ts`. | ✅ Done |
-| 5 | **Goals, Projects, DSA** | CRUD with Server Actions + Zod validation; dashboard reads live data. | ⏳ Next (awaiting approval) |
-| 6 | **Skills & Internship Prep** | Skill levels/evidence, application pipeline board. | Planned |
+| 5 | **Goals, DSA & Activity** | Goal planning, DSA logging, coding-time tracking and per-user preferences with Server Actions + Zod validation; dashboard reads live data. | ✅ Done |
+| 6 | **Skills & Internship Prep** | Skill levels/evidence, application pipeline board. | ⏳ Next |
 | 7 | **GitHub Analytics** | OAuth token use, background sync, contribution heatmap, language stats. | Planned |
 | 8 | **Productivity Reports** | Weekly/monthly aggregates, trends, export. | Planned |
 | 9 | **AI Mentor** | Claude-powered chat and weekly insights from the user's own data. | Planned |
@@ -93,3 +93,11 @@ See [`milestones/03-database.md`](./milestones/03-database.md) for the verificat
 Email/password and GitHub sign-in with Better Auth; allowlist-only sign-up; database-backed sessions; proxy plus a Data Access Layer for protection; explicit, verified-email-only GitHub linking from Settings; the first account adopted the demo data. Verified live: data isolation between users, logout invalidation, and protected routes.
 
 See [`milestones/04-authentication.md`](./milestones/04-authentication.md) for the verification log and limitations, and [`AUTH-SETUP.md`](./AUTH-SETUP.md) for setup.
+
+---
+
+## Milestone 5 — Goals, DSA & Activity
+
+Daily goal planning, DSA logging with multiple attempts, coding-time tracking, and per-user time zone and weekly targets. The dashboard now runs on the user's own entries; seeded rows became ordinary, editable ones. Daily caps hold under concurrency, and every Server Action is scoped to the signed-in user and tested against a separate database branch.
+
+See [`milestones/05-goals-dsa-activity.md`](./milestones/05-goals-dsa-activity.md) for what was built and the remaining limitations.

@@ -49,7 +49,7 @@ export function parseStack(raw: string): string[] {
 
 /**
  * Validate form values. `existingNames` (other projects' names) enforces
- * unique names. The same rules will run server-side in Milestone 5 —
+ * unique names. The form and the Server Actions run the same rules:
  * client validation is for UX, server validation is for security.
  */
 export function validateProject(values: ProjectFormValues, existingNames: string[]): ValidationResult<ProjectInput, ProjectErrors> {

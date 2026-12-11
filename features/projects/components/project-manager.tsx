@@ -198,7 +198,7 @@ interface ProjectCardProps {
 
 function ProjectCard({ project: p, today, timeZone, onToggleTask, onEdit, onDelete }: ProjectCardProps) {
   const progress = projectProgress(p);
-  const done = p.tasks.filter((t) => t.done).length;
+  const completed = p.tasks.filter((t) => t.done);
   const upNext = p.tasks.filter((t) => !t.done).slice(0, 3);
 
   return (
@@ -242,7 +242,7 @@ function ProjectCard({ project: p, today, timeZone, onToggleTask, onEdit, onDele
       <div className="mt-5 space-y-1.5">
         <div className="flex justify-between text-xs">
           <span className="text-muted-foreground">
-            <span className="font-mono text-foreground tabular-nums">{done}</span>/{p.tasks.length} tasks
+            <span className="font-mono text-foreground tabular-nums">{completed.length}</span>/{p.tasks.length} tasks
           </span>
           <span className="font-mono text-muted-foreground tabular-nums">{progress}%</span>
         </div>
@@ -270,6 +270,24 @@ function ProjectCard({ project: p, today, timeZone, onToggleTask, onEdit, onDele
               Add tasks
             </button>
           )
+        )}
+        {completed.length > 0 && (
+          // Finished tasks stay out of the way but can be unticked here.
+          <details className="mt-2">
+            <summary className="w-fit cursor-pointer rounded text-xs text-muted-foreground hover:text-foreground">
+              {completed.length} completed
+            </summary>
+            <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto px-1.5">
+              {completed.map((t) => (
+                <li key={t.id}>
+                  <label className="-mx-1.5 flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-accent/50">
+                    <Checkbox checked onCheckedChange={() => onToggleTask(t.id)} aria-label={`Mark "${t.title}" not done`} />
+                    <span className="truncate text-muted-foreground line-through">{t.title}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </div>
 

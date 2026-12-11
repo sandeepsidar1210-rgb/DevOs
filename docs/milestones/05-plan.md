@@ -1,9 +1,9 @@
 # Milestone 5 — Plan: Goals, DSA & Activity Tracking
 
-> **Status:** ✅ **Approved 2026-11-28.** All four decisions in §3 were approved as recommended (per-user DSA details, per-user time zone, Neon-branch integration tests, Zod for new inputs). Implementation in progress, checkpoint by checkpoint.
+> **Status:** ✅ **Approved 2026-11-28.** All four decisions in §3 were approved as recommended (per-user DSA details, per-user time zone, Neon-branch integration tests, Zod for new inputs). ✅ **Implemented**, see [05-goals-dsa-activity.md](05-goals-dsa-activity.md).
 > Written 2026-11-28, after Milestone 4 (commit `c140efe`).
 >
-> **Progress:** migration `20261128120000_goals_dsa_activity` applied to the main database 2026-11-28 (row counts and DSA fingerprint identical before/after, drift empty). **Checkpoint 5a done** (goal planning, preferences, per-user time zone, integration tests on devos-test). **5b done** (DSA logging, see [05b-plan.md](05b-plan.md)). **5c done** (coding-time logging, no migration, see [05c-plan.md](05c-plan.md)). 5d pending.
+> **Progress:** migration `20261128120000_goals_dsa_activity` applied to the main database 2026-11-28 (row counts and DSA fingerprint identical before/after, drift empty). **Checkpoint 5a done** (goal planning, preferences, per-user time zone, integration tests on devos-test). **5b done** (DSA logging, see [05b-plan.md](05b-plan.md)). **5c done** (coding-time logging, no migration, see [05c-plan.md](05c-plan.md)). **5d done** (task unticking, cleanup, docs).
 > Known 5a behaviour: carry-over skips goals whose *title* already exists on the target day, so renaming a carried-over goal lets it be offered again.
 
 ## 1. Context

@@ -4,8 +4,8 @@ import type { ProjectInput } from "./validation";
 /**
  * Pure state transitions for the project list. They never mutate their
  * input and take `id`/`now` as arguments, so they're deterministic and
- * easy to test. The store calls them; in Milestone 5 the same logic moves
- * behind Server Actions.
+ * easy to test. Writes themselves go through the Server Actions in
+ * ../actions.ts.
  */
 
 export function createProject(list: Project[], input: ProjectInput, id: string, now: string): Project[] {

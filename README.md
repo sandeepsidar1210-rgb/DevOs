@@ -2,7 +2,7 @@
 
 A personal command center for software developers: coding activity, GitHub contributions, DSA progress, projects, skills, learning goals and internship prep — with AI-powered insights later on.
 
-> **Status:** Milestone 4 complete. **Sign in with email/password or GitHub** (Better Auth); sign-up is limited to an allowlist. Data lives in PostgreSQL (Neon) via Prisma 7 and is scoped per user. Projects, Skills and daily goals are editable; DSA, Internships and activity show demo data; Reports use sample data until Milestone 8.
+> **Status:** Milestone 5 complete. **Sign in with email/password or GitHub** (Better Auth); sign-up is limited to an allowlist. Data lives in PostgreSQL (Neon) via Prisma 7 and is scoped per user. Goals, coding time, DSA problems, Projects, Skills and preferences (time zone, weekly targets) are all editable. Internships shows read-only demo data until Milestone 6; Reports use sample data until Milestone 8.
 
 ## Stack
 
@@ -20,7 +20,7 @@ npm run db:deploy   # create tables
 npm run db:seed     # demo user + data
 npm run dev         # http://localhost:3000
 npm run lint
-npm test         # Vitest unit tests
+npm test         # Vitest unit + integration tests (integration needs TEST_DATABASE_URL)
 npm run build
 ```
 
@@ -48,5 +48,6 @@ docs/               architecture, roadmap, setup, milestone notes
 - [Milestone 2b notes](docs/milestones/02b-local-persistence.md) — Projects & Skills CRUD, test matrix, limitations
 - [Milestone 3 notes](docs/milestones/03-database.md) — PostgreSQL + Prisma, verification log
 - [Milestone 4 notes](docs/milestones/04-authentication.md) — authentication, security properties, verification log
+- [Milestone 5 notes](docs/milestones/05-goals-dsa-activity.md) — goals, DSA logging, coding time, limitations
 - [Database setup](docs/DATABASE-SETUP.md) — Neon/Supabase, env vars, commands
 - [Auth setup](docs/AUTH-SETUP.md) — secret, allowlist, GitHub OAuth App
