@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { ArrowRight, Gauge, Layers, MoreHorizontal, Pencil, Plus, Sparkles, Target, Trash2, TrendingUp } from "lucide-react";
+import { ArrowRight, FileCheck, Gauge, Layers, MoreHorizontal, Pencil, Plus, Sparkles, Target, Trash2, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { DialogShell } from "@/components/shared/form-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InlineAlert } from "@/components/shared/inline-alert";
 import { ProgressBar } from "@/components/shared/progress-bar";
@@ -20,11 +21,14 @@ import { StatCard } from "@/components/shared/stat-card";
 import { useDialogState } from "@/hooks/use-dialog-state";
 import { createSkillAction, deleteSkillAction, setSkillLevelAction, updateSkillAction } from "../actions";
 import { averageLevel, focusSkills, groupByCategory, setSkillLevel, skillGap, targetProgress } from "../lib/skills";
+import type { SkillGrowth } from "../lib/growth";
 import { levelLabels, type SkillLevel, type UserSkill } from "../types";
+import { EvidencePanel } from "./evidence-panel";
+import { LearningGoals } from "./learning-goals";
 import { LevelPicker } from "./level-picker";
 import { SkillFormDialog } from "./skill-form-dialog";
 
-type DialogTarget = { type: "create" } | { type: "edit"; skill: UserSkill } | { type: "delete"; skill: UserSkill };
+type DialogTarget = { type: "create" } | { type: "edit"; skill: UserSkill } | { type: "delete"; skill: UserSkill } | { type: "evidence"; skill: UserSkill };
 
 /**
  * Everything on this page is derived from one list of skills, so any
@@ -34,9 +38,10 @@ type DialogTarget = { type: "create" } | { type: "edit"; skill: UserSkill } | { 
 interface SkillTrackerProps {
   /** Fetched on the server; refreshed after each Server Action. */
   skills: UserSkill[];
+  growth: SkillGrowth;
 }
 
-export function SkillTracker({ skills: serverSkills }: SkillTrackerProps) {
+export function SkillTracker({ skills: serverSkills, growth }: SkillTrackerProps) {
   // Level clicks update instantly (optimistic), then the server confirms.
   const [skills, setOptimisticLevel] = useOptimistic(serverSkills, (list: UserSkill[], change: { id: string; level: SkillLevel }) =>
     setSkillLevel(list, change.id, change.level),
@@ -50,6 +55,8 @@ export function SkillTracker({ skills: serverSkills }: SkillTrackerProps) {
   const progress = targetProgress(skills);
   const focus = focusSkills(skills);
   const otherNames = (exceptId?: string) => skills.filter((s) => s.id !== exceptId).map((s) => s.name);
+
+  const evidenceCount = (id: string) => growth.evidence.filter((e) => e.skillId === id).length;
 
   function setLevel(id: string, level: SkillLevel) {
     startTransition(async () => {
@@ -110,6 +117,16 @@ export function SkillTracker({ skills: serverSkills }: SkillTrackerProps) {
                     {group.skills.map((s) => (
                       <li key={s.id} className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate text-sm">{s.name}</span>
+                        {evidenceCount(s.id) > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => dialog.open({ type: "evidence", skill: s })}
+                            className="flex items-center gap-0.5 rounded font-mono text-xs text-subtle-foreground hover:text-foreground"
+                            aria-label={`Evidence for ${s.name}: ${evidenceCount(s.id)}`}
+                          >
+                            <FileCheck className="size-3" aria-hidden /> {evidenceCount(s.id)}
+                          </button>
+                        )}
                         <LevelPicker skillName={s.name} level={s.level} target={s.target} onChange={(level) => setLevel(s.id, level)} />
                         <span className="w-8 text-right font-mono text-xs text-subtle-foreground tabular-nums">
                           {s.level}/{s.target}
@@ -123,6 +140,9 @@ export function SkillTracker({ skills: serverSkills }: SkillTrackerProps) {
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onSelect={() => dialog.open({ type: "edit", skill: s })}>
                               <Pencil /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => dialog.open({ type: "evidence", skill: s })}>
+                              <FileCheck /> Evidence
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem variant="destructive" onSelect={() => dialog.open({ type: "delete", skill: s })}>
@@ -171,6 +191,16 @@ export function SkillTracker({ skills: serverSkills }: SkillTrackerProps) {
         </div>
       )}
 
+      <LearningGoals goals={growth.learningGoals} skills={skills} />
+
+      <DialogShell
+        open={dialog.isOpen("evidence")}
+        onOpenChange={(open) => !open && dialog.close()}
+        title={`Evidence${target?.type === "evidence" ? `: ${target.skill.name}` : ""}`}
+        description="Projects, problems or links that back up your level."
+      >
+        {target?.type === "evidence" && <EvidencePanel skillId={target.skill.id} growth={growth} onClose={dialog.close} />}
+      </DialogShell>
       <SkillFormDialog
         open={dialog.isOpen("create") || dialog.isOpen("edit")}
         onOpenChange={(open) => !open && dialog.close()}

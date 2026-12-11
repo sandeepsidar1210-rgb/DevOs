@@ -6,7 +6,7 @@
  */
 import type { Application, PrepItem } from "@/features/internships/types";
 
-export const sampleApplications: Application[] = [
+export const sampleApplications: Omit<Application, "url" | "notes" | "rounds">[] = [
   { id: "a1", company: "Lumen Robotics", role: "Software Engineering Intern", location: "Remote", stage: "Wishlist", updatedAt: "2026-11-19", nextStep: "Applications open Dec 1" },
   { id: "a2", company: "Orbit Analytics", role: "Data Engineering Intern", location: "Bengaluru", stage: "Wishlist", updatedAt: "2026-11-17" },
   { id: "a3", company: "Northwind Labs", role: "Frontend Intern", location: "Remote", stage: "Applied", updatedAt: "2026-11-18" },

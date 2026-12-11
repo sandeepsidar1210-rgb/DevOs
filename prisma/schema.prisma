@@ -1,4 +1,4 @@
-// DevOS database schema — Milestone 3.
+// DevOS database schema.
 //
 // Conventions
 // - Every user-owned table has `userId` and an index starting with it:
@@ -7,8 +7,7 @@
 // - Enum values are UPPER_SNAKE_CASE; feature mappers translate them to UI labels.
 // - Tables use snake_case plural names via @@map; columns keep Prisma's camelCase.
 //
-// Tables for GitHub, the AI mentor and reports arrive with their milestones
-// (each as a new migration).
+// Reports have no tables: they are derived from activity, attempts, tasks and goals.
 
 generator client {
   provider = "prisma-client"
@@ -42,6 +41,13 @@ model User {
   prepItems    PrepItem[]
   goals        Goal[]
   activity     ActivityLog[]
+
+  skillEvidence       SkillEvidence[]
+  learningGoals       LearningGoal[]
+  githubAccount       GitHubAccount?
+  mentorConversations MentorConversation[]
+  insights            Insight[]
+  mentorUsage         MentorUsage[]
 
   @@map("users")
 }
@@ -135,21 +141,26 @@ enum ProjectStatus {
 }
 
 model Project {
-  id          String        @id @default(cuid())
-  userId      String
-  name        String
-  description String        @default("")
-  status      ProjectStatus @default(PLANNING)
-  stack       String[]
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id           String        @id @default(cuid())
+  userId       String
+  name         String
+  description  String        @default("")
+  status       ProjectStatus @default(PLANNING)
+  stack        String[]
+  /// Optional link to one of the SAME user's synced repositories (M7; ownership checked in actions).
+  repositoryId String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
-  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tasks    ProjectTask[]
-  activity ActivityLog[]
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks      ProjectTask[]
+  activity   ActivityLog[]
+  evidence   SkillEvidence[]
+  repository Repository?     @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
 
   /// Backstop for the case-insensitive check done in validation.
   @@unique([userId, name])
+  @@index([repositoryId])
   @@index([userId, updatedAt])
   @@map("projects")
 }
@@ -195,11 +206,58 @@ model Skill {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  evidence      SkillEvidence[]
+  learningGoals LearningGoal[]
 
   @@unique([userId, name])
   @@index([userId, category])
   @@map("skills")
+}
+
+/// Proof of a skill (M6): a project, a solved problem, or anything with a title/link.
+/// Deleting the linked project or problem keeps the evidence and clears the link.
+/// Ownership of all three links is checked in actions.
+model SkillEvidence {
+  id            String   @id @default(cuid())
+  userId        String
+  skillId       String
+  title         String
+  url           String?
+  projectId     String?
+  userProblemId String?
+  createdAt     DateTime @default(now())
+
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill       Skill           @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  project     Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  userProblem DsaUserProblem? @relation(fields: [userProblemId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([skillId])
+  @@index([projectId])
+  @@index([userProblemId])
+  @@map("skill_evidence")
+}
+
+/// Something the user wants to learn (M6), optionally tied to a skill and a resource link.
+model LearningGoal {
+  id        String   @id @default(cuid())
+  userId    String
+  skillId   String?
+  title     String
+  url       String?
+  /// 0–100.
+  progress  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill? @relation(fields: [skillId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([skillId])
+  @@map("learning_goals")
 }
 
 // ──────────────────────────────── DSA ────────────────────────────────
@@ -264,9 +322,10 @@ model DsaUserProblem {
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
-  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  problem  DsaProblem   @relation(fields: [problemId], references: [id], onDelete: Restrict)
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem  DsaProblem      @relation(fields: [problemId], references: [id], onDelete: Restrict)
   attempts DsaAttempt[]
+  evidence SkillEvidence[]
 
   @@unique([userId, problemId])
   /// Target of the attempts' composite foreign key (an attempt can only belong to its own user's problem).
@@ -325,13 +384,39 @@ model Application {
   location  String
   stage     ApplicationStage @default(WISHLIST)
   nextStep  String?
+  /// Job posting link (M6).
+  url       String?
+  notes     String?
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rounds InterviewRound[]
 
   @@index([userId, stage])
   @@map("applications")
+}
+
+enum RoundOutcome {
+  PENDING
+  PASSED
+  FAILED
+}
+
+/// One interview round of an application (M6). Owned through the application.
+model InterviewRound {
+  id            String       @id @default(cuid())
+  applicationId String
+  title         String
+  date          DateTime?    @db.Date
+  outcome       RoundOutcome @default(PENDING)
+  notes         String?
+  createdAt     DateTime     @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@map("interview_rounds")
 }
 
 enum PrepArea {
@@ -415,4 +500,140 @@ model ActivityLog {
   @@index([userId, date])
   @@index([projectId])
   @@map("activity_logs")
+}
+
+// ───────────────────────────── GitHub (M7) ───────────────────────────
+// Read-only copies of GitHub data, refreshed by features/github. The OAuth
+// token itself stays (encrypted) in `accounts`. Contributions are counts:
+// they are never converted into coding minutes.
+
+model GitHubAccount {
+  id           String    @id @default(cuid())
+  userId       String    @unique
+  /// GitHub's numeric user id; a different id means another GitHub identity was linked.
+  githubId     String
+  login        String
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repositories  Repository[]
+  contributions ContributionDay[]
+  months        ContributionMonth[]
+
+  @@map("github_accounts")
+}
+
+model Repository {
+  id              String    @id @default(cuid())
+  githubAccountId String
+  /// GitHub's node id.
+  githubId        String
+  name            String
+  fullName        String
+  url             String
+  description     String?
+  primaryLanguage String?
+  /// [{ name, bytes }]
+  languages       Json      @default("[]")
+  stars           Int       @default(0)
+  isFork          Boolean   @default(false)
+  isArchived      Boolean   @default(false)
+  pushedAt        DateTime?
+
+  account  GitHubAccount @relation(fields: [githubAccountId], references: [id], onDelete: Cascade)
+  projects Project[]
+
+  @@unique([githubAccountId, githubId])
+  @@map("repositories")
+}
+
+/// Contributions on one calendar day (GitHub's own day boundaries).
+model ContributionDay {
+  githubAccountId String
+  date            DateTime @db.Date
+  count           Int
+
+  account GitHubAccount @relation(fields: [githubAccountId], references: [id], onDelete: Cascade)
+
+  @@id([githubAccountId, date])
+  @@map("contribution_days")
+}
+
+/// Monthly totals for the commit / pull request trend. `month` is its first day.
+model ContributionMonth {
+  githubAccountId String
+  month           DateTime @db.Date
+  commits         Int
+  pullRequests    Int
+  issues          Int
+  reviews         Int
+
+  account GitHubAccount @relation(fields: [githubAccountId], references: [id], onDelete: Cascade)
+
+  @@id([githubAccountId, month])
+  @@map("contribution_months")
+}
+
+// ──────────────────────────── AI mentor (M9) ─────────────────────────
+
+enum MentorRole {
+  USER
+  ASSISTANT
+}
+
+model MentorConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages MentorMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("mentor_conversations")
+}
+
+model MentorMessage {
+  id             String     @id @default(cuid())
+  conversationId String
+  role           MentorRole
+  content        String
+  createdAt      DateTime   @default(now())
+
+  conversation MentorConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("mentor_messages")
+}
+
+/// The generated insight for one week (Monday). Regenerating replaces it.
+model Insight {
+  id        String   @id @default(cuid())
+  userId    String
+  weekStart DateTime @db.Date
+  body      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+  @@map("insights")
+}
+
+/// AI requests per user per UTC day. Deliberately NOT linked to conversations:
+/// deleting them (or changing time zone) can't reset the daily limit.
+model MentorUsage {
+  userId       String
+  date         DateTime @db.Date
+  requests     Int      @default(0)
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, date])
+  @@map("mentor_usage")
 }

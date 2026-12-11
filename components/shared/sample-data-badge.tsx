@@ -10,7 +10,7 @@ interface SampleDataBadgeProps {
 /**
  * Visible marker that what's on screen isn't the user's own data:
  * - "Sample data": hard-coded placeholders (not in the database at all).
- * - "Demo data": seeded demo rows the user can't edit yet (Internships, until Milestone 6).
+ * - "Demo data": seeded demo rows the user can't edit yet.
  */
 export function SampleDataBadge({
   label = "Sample data",

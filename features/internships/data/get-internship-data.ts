@@ -2,11 +2,11 @@ import "server-only";
 import { toDateKey } from "@/lib/dates";
 import { getDb } from "@/lib/server/db";
 import type { Application, PrepItem } from "../types";
-import { prepAreaMap, stageMap } from "./mappers";
+import { outcomeMap, prepAreaMap, stageMap } from "./mappers";
 
 /** Most recently updated first. */
 export async function getApplications(userId: string): Promise<Application[]> {
-  const rows = await getDb().application.findMany({ where: { userId }, orderBy: { updatedAt: "desc" } });
+  const rows = await getDb().application.findMany({ where: { userId }, orderBy: { updatedAt: "desc" }, include: { rounds: { orderBy: [{ date: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }] } } });
   return rows.map((a) => ({
     id: a.id,
     company: a.company,
@@ -15,6 +15,9 @@ export async function getApplications(userId: string): Promise<Application[]> {
     stage: stageMap.toUi(a.stage),
     updatedAt: toDateKey(a.updatedAt),
     nextStep: a.nextStep ?? undefined,
+    url: a.url,
+    notes: a.notes,
+    rounds: a.rounds.map((r) => ({ id: r.id, title: r.title, date: r.date ? toDateKey(r.date) : null, outcome: outcomeMap.toUi(r.outcome), notes: r.notes })),
   }));
 }
 

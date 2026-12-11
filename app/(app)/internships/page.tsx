@@ -3,10 +3,9 @@ import type { Metadata } from "next";
 import { Award, MessagesSquare, Reply, Send } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/shared/page-header";
-import { SampleDataBadge } from "@/components/shared/sample-data-badge";
 import { StatCard } from "@/components/shared/stat-card";
 import { getModule } from "@/config/modules";
-import { PipelineBoard } from "@/features/internships/components/pipeline-board";
+import { ApplicationBoard } from "@/features/internships/components/application-board";
 import { PrepChecklist } from "@/features/internships/components/prep-checklist";
 import { getApplications, getPrepItems } from "@/features/internships/data/get-internship-data";
 import { responseRate, submitted } from "@/features/internships/lib/pipeline";
@@ -19,16 +18,7 @@ export const metadata: Metadata = { title: appModule.title };
 export default function InternshipsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={appModule.title}
-        description={appModule.description}
-        actions={
-          <SampleDataBadge
-            label="Demo data"
-            description="Seeded demo records in your database (company names are fictional). Managing your own applications arrives in Milestone 6."
-          />
-        }
-      />
+      <PageHeader title={appModule.title} description={appModule.description} />
       <Suspense fallback={<InternshipsSkeleton />}>
         <InternshipsContent />
       </Suspense>
@@ -62,12 +52,7 @@ async function InternshipsContent() {
         />
       </section>
 
-      <section aria-labelledby="pipeline-heading" className="space-y-3">
-        <h2 id="pipeline-heading" className="text-sm font-medium">
-          Pipeline
-        </h2>
-        <PipelineBoard applications={applications} />
-      </section>
+      <ApplicationBoard applications={applications} />
 
       <PrepChecklist items={prepItems} />
     </div>

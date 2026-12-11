@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { getModule } from "@/config/modules";
 import { SkillTracker } from "@/features/skills/components/skill-tracker";
 import { SkillsSkeleton } from "@/features/skills/components/skills-skeleton";
+import { getSkillGrowth } from "@/features/skills/data/growth-queries";
 import { getSkills } from "@/features/skills/data/queries";
 import { getCurrentUserId } from "@/lib/server/current-user";
 
@@ -25,5 +26,6 @@ export default function SkillsPage() {
 
 async function SkillsSection() {
   const userId = await getCurrentUserId();
-  return <SkillTracker skills={await getSkills(userId)} />;
+  const [skills, growth] = await Promise.all([getSkills(userId), getSkillGrowth(userId)]);
+  return <SkillTracker skills={skills} growth={growth} />;
 }

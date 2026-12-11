@@ -9,6 +9,9 @@ const app = (id: string, stage: ApplicationStage): Application => ({
   location: "Remote",
   stage,
   updatedAt: "2026-11-21",
+  url: null,
+  notes: null,
+  rounds: [],
 });
 
 const apps = [app("a", "Wishlist"), app("b", "Applied"), app("c", "Applied"), app("d", "Interview"), app("e", "Rejected")];

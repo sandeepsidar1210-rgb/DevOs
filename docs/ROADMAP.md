@@ -10,9 +10,9 @@ Each milestone ends with: `npm run lint`, `npm run build`, a browser check, and 
 | 3 | **Database** | PostgreSQL + Prisma schema (see ARCHITECTURE §5), migrations, seed script, data-access layer replacing sample data **and the localStorage stores** (with a one-time import of browser data). | ✅ Done |
 | 4 | **Authentication** | Better Auth (email + GitHub OAuth), protected routes, per-user data scoping. Replaces the demo user in `lib/server/current-user.ts`. | ✅ Done |
 | 5 | **Goals, DSA & Activity** | Goal planning, DSA logging, coding-time tracking and per-user preferences with Server Actions + Zod validation; dashboard reads live data. | ✅ Done |
-| 6 | **Skills & Internship Prep** | Skill levels/evidence, application pipeline board. | ⏳ Next |
+| 6 | **Skills & Internship Prep** | Skill levels/evidence, learning goals, application pipeline board, interview rounds, prep checklist. | ✅ Done |
 | 7 | **GitHub Analytics** | OAuth token use, background sync, contribution heatmap, language stats. | Planned |
-| 8 | **Productivity Reports** | Weekly/monthly aggregates, trends, export. | Planned |
+| 8 | **Productivity Reports** | Weekly/monthly aggregates, trends, export. | ⏳ Next |
 | 9 | **AI Mentor** | Claude-powered chat and weekly insights from the user's own data. | Planned |
 | 10 | **Hardening & deploy** | Security headers/CSP, rate limits, error monitoring, tests, deployment. | Planned |
 
