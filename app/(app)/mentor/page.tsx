@@ -1,82 +1,72 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { ArrowUp, Bot, Database, KeyRound, ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getModule } from "@/config/modules";
+import { ConversationList } from "@/features/mentor/components/conversation-list";
+import { MentorChat } from "@/features/mentor/components/mentor-chat";
+import { WeeklyInsight } from "@/features/mentor/components/weekly-insight";
+import { isMentorConfigured } from "@/features/mentor/data/claude";
+import { getConversation, getConversations, getInsight } from "@/features/mentor/data/queries";
+import { getRemainingRequests } from "@/features/mentor/data/usage";
+import { DAILY_REQUESTS } from "@/features/mentor/lib/mentor";
+import { weekStart } from "@/features/reports/lib/aggregate";
+import { isId } from "@/lib/validation/fields";
+import { getCurrentUserId } from "@/lib/server/current-user";
+import { getUserToday } from "@/lib/server/preferences";
 
 const appModule = getModule("mentor");
 
 export const metadata: Metadata = { title: appModule.title };
 
-const examplePrompts = [
-  "What should I focus on this week?",
-  "Which DSA topics am I neglecting?",
-  "Am I ready for internship interviews?",
-  "Review my project progress",
-];
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-const howItWorks = [
-  { icon: Database, title: "Grounded in your data", body: "The mentor reads a summary of your DevOS stats — not your code — so advice is specific to you." },
-  { icon: KeyRound, title: "Server-side only", body: "Requests to Claude run on the server. The API key never reaches your browser." },
-  { icon: ShieldCheck, title: "You stay in control", body: "Usage limits per user, and conversations you can delete at any time." },
-];
-
-/**
- * Pre-launch state of the chat. The layout matches the real chat so the
- * Milestone 9 work is mostly wiring, but nothing here pretends to answer.
- */
-export default function MentorPage() {
+/** `?c=<id>` opens a conversation; without it, a new one. */
+export default function MentorPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <div className="space-y-6">
       <PageHeader title={appModule.title} description={appModule.description} />
+      <Suspense fallback={<Skeleton className="h-[34rem] rounded-xl" />}>
+        <MentorContent searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="min-h-[28rem] gap-0 p-0 shadow-none xl:col-span-2">
-          <div className="flex flex-1 flex-col justify-center">
-            <EmptyState
-              icon={Bot}
-              title="Your mentor isn't switched on yet"
-              description={`The AI mentor arrives in Milestone ${appModule.milestone}. Here are the kinds of questions it will answer:`}
-            />
-            <ul className="mx-auto flex max-w-lg flex-wrap justify-center gap-2 px-6 pb-8">
-              {examplePrompts.map((p) => (
-                <li key={p} className="rounded-full border bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
-                  {p}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="border-t p-3">
-            <div className="flex items-center gap-2 rounded-lg border bg-input/20 px-3 py-2">
-              <input
-                disabled
-                aria-label="Message the AI mentor (not available yet)"
-                placeholder="Ask your mentor… (available in Milestone 9)"
-                className="flex-1 bg-transparent text-sm outline-none placeholder:text-subtle-foreground disabled:cursor-not-allowed"
-              />
-              <Button size="icon-sm" disabled aria-label="Send">
-                <ArrowUp />
-              </Button>
-            </div>
-          </div>
-        </Card>
+async function MentorContent({ searchParams }: { searchParams: SearchParams }) {
+  const userId = await getCurrentUserId();
+  const [{ c }, { today }] = await Promise.all([searchParams, getUserToday(userId)]);
+  const [conversation, conversations, insight, remaining] = await Promise.all([
+    isId(c) ? getConversation(userId, c) : null,
+    getConversations(userId),
+    getInsight(userId, weekStart(today)),
+    getRemainingRequests(userId),
+  ]);
+  const configured = isMentorConfigured();
 
-        <SectionCard title="How it will work">
-          <ul className="space-y-5">
-            {howItWorks.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="flex gap-3">
-                <div className="grid size-8 shrink-0 place-items-center rounded-lg border bg-muted/50">
-                  <Icon className="size-4 text-muted-foreground" aria-hidden />
-                </div>
-                <div>
-                  <p className="text-sm font-medium">{title}</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{body}</p>
-                </div>
-              </li>
-            ))}
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-3">
+      <div className="min-w-0 xl:col-span-2">
+        <MentorChat
+          // A new-chat box starts clean again once its conversation exists.
+          key={conversation?.id ?? `new-${conversations[0]?.id}`}
+          conversationId={conversation?.id ?? null}
+          initialMessages={conversation?.messages ?? []}
+          configured={configured}
+          remaining={remaining}
+        />
+      </div>
+      <div className="min-w-0 space-y-4">
+        <ConversationList conversations={conversations} currentId={conversation?.id ?? null} />
+        <WeeklyInsight insight={insight} disabled={!configured || remaining === 0} />
+        <SectionCard title="Privacy and limits">
+          <ul className="space-y-2 text-sm text-muted-foreground">
+            <li>
+              {remaining} of {DAILY_REQUESTS} AI requests left today (resets at midnight UTC).
+            </li>
+            <li>Your messages go to Anthropic with a summary of your totals and the names of your projects, skills and DSA topics.</li>
+            <li>Your name, email, notes, goals, companies and code are not included unless you type them.</li>
           </ul>
         </SectionCard>
       </div>

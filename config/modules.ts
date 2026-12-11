@@ -109,7 +109,6 @@ export const appModules: AppModule[] = [
   {
     id: "mentor",
     keywords: ["ai", "claude", "chat", "advice"],
-    badge: "Soon",
     title: "AI Mentor",
     href: "/mentor",
     icon: Bot,

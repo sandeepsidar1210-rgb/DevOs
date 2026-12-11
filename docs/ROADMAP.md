@@ -13,8 +13,8 @@ Each milestone ends with: `npm run lint`, `npm run build`, a browser check, and 
 | 6 | **Skills & Internship Prep** | Skill levels/evidence, learning goals, application pipeline board, interview rounds, prep checklist. | ✅ Done |
 | 7 | **GitHub Analytics** | Read-only sync of public data, contribution heatmap, trends, languages, repositories linked to projects. | ✅ Done |
 | 8 | **Productivity Reports** | Weekly/monthly aggregates, trends, export. | ✅ Done |
-| 9 | **AI Mentor** | Claude-powered chat and weekly insights from the user's own data. | ⏳ Next |
-| 10 | **Hardening & deploy** | Security headers/CSP, rate limits, error monitoring, tests, deployment. | Planned |
+| 9 | **AI Mentor** | Claude-powered chat and weekly insights from the user's own data, with daily limits. | ✅ Done |
+| 10 | **Hardening & deploy** | Security headers/CSP, rate limits, error monitoring, tests, deployment. | ⏳ Next |
 
 ---
 
@@ -101,3 +101,9 @@ See [`milestones/04-authentication.md`](./milestones/04-authentication.md) for t
 Daily goal planning, DSA logging with multiple attempts, coding-time tracking, and per-user time zone and weekly targets. The dashboard now runs on the user's own entries; seeded rows became ordinary, editable ones. Daily caps hold under concurrency, and every Server Action is scoped to the signed-in user and tested against a separate database branch.
 
 See [`milestones/05-goals-dsa-activity.md`](./milestones/05-goals-dsa-activity.md) for what was built and the remaining limitations.
+
+---
+
+## Milestones 6–9 — Skills & Internships, Reports, GitHub, AI Mentor
+
+Built together on one additive migration (`20261211120000_m6_m9`). See [`milestones/06-09-completion.md`](./milestones/06-09-completion.md).

@@ -1,14 +1,14 @@
 # DevOS — Developer Operating System
 
-A personal command center for software developers: coding activity, GitHub contributions, DSA progress, projects, skills, learning goals and internship prep — with AI-powered insights later on.
+A personal command center for software developers: coding activity, GitHub contributions, DSA progress, projects, skills, learning goals and internship prep — plus an optional AI mentor.
 
-> **Status:** Milestone 5 complete. **Sign in with email/password or GitHub** (Better Auth); sign-up is limited to an allowlist. Data lives in PostgreSQL (Neon) via Prisma 7 and is scoped per user. Goals, coding time, DSA problems, Projects, Skills and preferences (time zone, weekly targets) are all editable. Internships shows read-only demo data until Milestone 6; Reports use sample data until Milestone 8.
+> **Status:** Milestones 1–9 complete; deployment (Milestone 10) is next. **Sign in with email/password or GitHub** (Better Auth); sign-up is limited to an allowlist. Data lives in PostgreSQL (Neon) via Prisma 7 and is scoped per user. Every module runs on your own data. GitHub Analytics needs a connected GitHub account; the AI Mentor needs `ANTHROPIC_API_KEY` (see `.env.example`) and everything else works without it.
 
 ## Stack
 
 Next.js 16 (App Router, Cache Components, Server Actions) · React 19 · TypeScript (strict) · Tailwind CSS 4 · shadcn/ui · Recharts · PostgreSQL + Prisma 7.
 Better Auth (email/password + GitHub).
-Coming later: GitHub REST API, Claude API.
+GitHub GraphQL API (read-only) · Claude API (`@anthropic-ai/sdk`).
 
 ## Getting started
 
