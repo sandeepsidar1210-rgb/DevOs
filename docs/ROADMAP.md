@@ -11,9 +11,9 @@ Each milestone ends with: `npm run lint`, `npm run build`, a browser check, and 
 | 4 | **Authentication** | Better Auth (email + GitHub OAuth), protected routes, per-user data scoping. Replaces the demo user in `lib/server/current-user.ts`. | ✅ Done |
 | 5 | **Goals, DSA & Activity** | Goal planning, DSA logging, coding-time tracking and per-user preferences with Server Actions + Zod validation; dashboard reads live data. | ✅ Done |
 | 6 | **Skills & Internship Prep** | Skill levels/evidence, learning goals, application pipeline board, interview rounds, prep checklist. | ✅ Done |
-| 7 | **GitHub Analytics** | OAuth token use, background sync, contribution heatmap, language stats. | ⏳ Next |
+| 7 | **GitHub Analytics** | Read-only sync of public data, contribution heatmap, trends, languages, repositories linked to projects. | ✅ Done |
 | 8 | **Productivity Reports** | Weekly/monthly aggregates, trends, export. | ✅ Done |
-| 9 | **AI Mentor** | Claude-powered chat and weekly insights from the user's own data. | Planned |
+| 9 | **AI Mentor** | Claude-powered chat and weekly insights from the user's own data. | ⏳ Next |
 | 10 | **Hardening & deploy** | Security headers/CSP, rate limits, error monitoring, tests, deployment. | Planned |
 
 ---

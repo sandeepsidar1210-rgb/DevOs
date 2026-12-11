@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/shared/page-header";
 import { getModule } from "@/config/modules";
+import { getRepositoryOptions } from "@/features/github/data/queries";
 import { ProjectManager } from "@/features/projects/components/project-manager";
 import { ProjectsSkeleton } from "@/features/projects/components/projects-skeleton";
 import { getProjects } from "@/features/projects/data/queries";
@@ -30,6 +31,6 @@ export default function ProjectsPage() {
 
 async function ProjectsSection() {
   const userId = await getCurrentUserId();
-  const [projects, { today, timeZone }] = await Promise.all([getProjects(userId), getUserToday(userId)]);
-  return <ProjectManager projects={projects} today={today} timeZone={timeZone} />;
+  const [projects, { today, timeZone }, repositories] = await Promise.all([getProjects(userId), getUserToday(userId), getRepositoryOptions(userId)]);
+  return <ProjectManager projects={projects} today={today} timeZone={timeZone} repositories={repositories} />;
 }

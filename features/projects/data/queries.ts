@@ -8,7 +8,7 @@ export async function getProjects(userId: string): Promise<Project[]> {
   const rows = await getDb().project.findMany({
     where: { userId },
     orderBy: { updatedAt: "desc" },
-    include: { tasks: { orderBy: { position: "asc" }, select: { id: true, title: true, done: true } } },
+    include: { tasks: { orderBy: { position: "asc" }, select: { id: true, title: true, done: true } }, repository: { select: { id: true, name: true, url: true } } },
   });
 
   // Map DB rows to the plain, serialisable shape the UI uses.
@@ -19,6 +19,7 @@ export async function getProjects(userId: string): Promise<Project[]> {
     status: projectStatusMap.toUi(p.status),
     stack: p.stack,
     tasks: p.tasks,
+    repository: p.repository,
     updatedAt: p.updatedAt.toISOString(),
   }));
 }

@@ -48,7 +48,6 @@ export const appModules: AppModule[] = [
   {
     id: "github",
     keywords: ["git", "repos", "commits", "contributions"],
-    badge: "Soon",
     title: "GitHub Analytics",
     href: "/github",
     icon: GitBranch,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useOptimistic, useState, useTransition } from "react";
-import { FolderOpen, MoreHorizontal, Pencil, Plus, SearchX, Trash2 } from "lucide-react";
+import { FolderOpen, GitBranch, MoreHorizontal, Pencil, Plus, SearchX, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { DialogShell } from "@/components/shared/form-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InlineAlert } from "@/components/shared/inline-alert";
 import { ProgressBar } from "@/components/shared/progress-bar";
@@ -25,13 +26,14 @@ import { searchProjects } from "../lib/mutations";
 import { projectProgress } from "../lib/progress";
 import { createProjectAction, deleteProjectAction, setTaskDoneAction, updateProjectAction } from "../actions";
 import { projectStatuses, type Project, type ProjectStatus as Status } from "../types";
+import { LinkRepositoryForm } from "./link-repository-form";
 import { ProjectFormDialog } from "./project-form-dialog";
 import { ProjectStatus, projectStatusStyle } from "./project-status";
 
 type Filter = Status | "All";
 
 /** What the open dialog is about. One piece of state instead of several booleans. */
-type DialogTarget = { type: "create" } | { type: "edit"; project: Project } | { type: "delete"; project: Project };
+type DialogTarget = { type: "create" } | { type: "edit"; project: Project } | { type: "delete"; project: Project } | { type: "repository"; project: Project };
 
 interface ProjectManagerProps {
   /** Fetched on the server; refreshed automatically after each Server Action. */
@@ -40,6 +42,8 @@ interface ProjectManagerProps {
   today: string;
   /** The user's time zone, to put each `updatedAt` on their local day. */
   timeZone: string;
+  /** Synced GitHub repositories a project can be linked to. */
+  repositories: { id: string; name: string }[];
 }
 
 type OptimisticAction = { type: "setTask"; projectId: string; taskId: string; done: boolean };
@@ -51,7 +55,7 @@ function applyOptimistic(projects: Project[], action: OptimisticAction): Project
   );
 }
 
-export function ProjectManager({ projects: serverProjects, today, timeZone }: ProjectManagerProps) {
+export function ProjectManager({ projects: serverProjects, today, timeZone, repositories }: ProjectManagerProps) {
   // useOptimistic shows the expected result right away; when the action's
   // refresh() delivers new server data, React swaps the real data in.
   const [projects, addOptimistic] = useOptimistic(serverProjects, applyOptimistic);
@@ -153,6 +157,7 @@ export function ProjectManager({ projects: serverProjects, today, timeZone }: Pr
                 timeZone={timeZone}
                 onToggleTask={(taskId) => toggleTask(p.id, taskId)}
                 onEdit={() => dialog.open({ type: "edit", project: p })}
+                onLinkRepository={() => dialog.open({ type: "repository", project: p })}
                 onDelete={() => dialog.open({ type: "delete", project: p })}
               />
             </li>
@@ -167,6 +172,14 @@ export function ProjectManager({ projects: serverProjects, today, timeZone }: Pr
         otherNames={otherNames(target?.type === "edit" ? target.project.id : undefined)}
         onSave={(values) => (target?.type === "edit" ? updateProjectAction(target.project.id, values) : createProjectAction(values))}
       />
+      <DialogShell
+        open={dialog.isOpen("repository")}
+        onOpenChange={(open) => !open && dialog.close()}
+        title="Link a GitHub repository"
+        description={target?.type === "repository" ? `The public repository behind ${target.project.name}.` : ""}
+      >
+        {target?.type === "repository" && <LinkRepositoryForm project={target.project} repositories={repositories} onDone={dialog.close} />}
+      </DialogShell>
       <ConfirmDialog
         open={dialog.isOpen("delete")}
         onOpenChange={(open) => !open && dialog.close()}
@@ -193,10 +206,11 @@ interface ProjectCardProps {
   timeZone: string;
   onToggleTask: (taskId: string) => void;
   onEdit: () => void;
+  onLinkRepository: () => void;
   onDelete: () => void;
 }
 
-function ProjectCard({ project: p, today, timeZone, onToggleTask, onEdit, onDelete }: ProjectCardProps) {
+function ProjectCard({ project: p, today, timeZone, onToggleTask, onEdit, onLinkRepository, onDelete }: ProjectCardProps) {
   const progress = projectProgress(p);
   const completed = p.tasks.filter((t) => t.done);
   const upNext = p.tasks.filter((t) => !t.done).slice(0, 3);
@@ -220,6 +234,9 @@ function ProjectCard({ project: p, today, timeZone, onToggleTask, onEdit, onDele
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={onEdit}>
               <Pencil /> Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onLinkRepository}>
+              <GitBranch /> Link repository
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={onDelete}>
@@ -291,6 +308,11 @@ function ProjectCard({ project: p, today, timeZone, onToggleTask, onEdit, onDele
         )}
       </div>
 
+      {p.repository && (
+        <a href={p.repository.url} target="_blank" rel="noopener noreferrer" className="mt-4 flex w-fit max-w-full items-center gap-1.5 text-xs text-primary hover:underline">
+          <GitBranch className="size-3 shrink-0" aria-hidden /> <span className="truncate">{p.repository.name}</span>
+        </a>
+      )}
       <p className="mt-4 text-xs text-subtle-foreground">Updated {formatRelativeDay(dateKeyInZone(p.updatedAt, timeZone), today).toLowerCase()}</p>
     </Card>
   );

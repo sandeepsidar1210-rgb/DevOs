@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { InlineAlert } from "@/components/shared/inline-alert";
 import { SectionCard } from "@/components/shared/section-card";
 import { authErrorMessage } from "@/features/auth/lib/errors";
+import { forgetGitHubDataAction } from "@/features/github/actions";
 import { authClient } from "@/lib/auth-client";
 import { canUnlink } from "@/lib/auth/security-options";
 import { formatShortDate } from "@/lib/format";
@@ -63,6 +64,8 @@ export function ConnectedAccounts({ email, accounts, githubEnabled, notice }: Co
     if (!github) return;
     const { error: unlinkError } = await authClient.unlinkAccount({ accountId: github.id });
     if (unlinkError) return setError(authErrorMessage(unlinkError));
+    const result = await forgetGitHubDataAction();
+    if (!result.ok) setError(result.message ?? "GitHub is disconnected, but its synced data couldn't be deleted.");
     startTransition(() => router.refresh());
   }
 
@@ -124,7 +127,7 @@ export function ConnectedAccounts({ email, accounts, githubEnabled, notice }: Co
         open={confirmUnlink}
         onOpenChange={setConfirmUnlink}
         title="Disconnect GitHub?"
-        description="You'll no longer be able to sign in with GitHub. Your email and password keep working, and none of your data changes."
+        description="You'll no longer be able to sign in with GitHub. Your email and password keep working. The GitHub data synced to DevOS is deleted, and projects lose their repository links."
         confirmLabel="Disconnect"
         destructive
         onConfirm={disconnectGitHub}

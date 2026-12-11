@@ -15,6 +15,8 @@ export interface Project {
   status: ProjectStatus;
   stack: string[];
   tasks: ProjectTask[];
+  /** The linked GitHub repository, if any. */
+  repository?: { id: string; name: string; url: string } | null;
   /** ISO datetime of last activity. */
   updatedAt: string;
 }
