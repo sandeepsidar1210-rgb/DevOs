@@ -2,7 +2,7 @@
 
 A personal command center for software developers: coding activity, GitHub contributions, DSA progress, projects, skills, learning goals and internship prep — plus an optional AI mentor.
 
-> **Status:** Milestones 1–9 complete; deployment (Milestone 10) is next. **Sign in with email/password or GitHub** (Better Auth); sign-up is limited to an allowlist. Data lives in PostgreSQL (Neon) via Prisma 7 and is scoped per user. Every module runs on your own data. GitHub Analytics needs a connected GitHub account; the AI Mentor needs `ANTHROPIC_API_KEY` (see `.env.example`) and everything else works without it.
+> **Status:** All 10 milestones complete; ready to deploy (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)). **Sign in with email/password or GitHub** (Better Auth); sign-up is limited to an allowlist. Data lives in PostgreSQL (Neon) via Prisma 7 and is scoped per user. Every module runs on your own data. GitHub Analytics needs a connected GitHub account; the AI Mentor needs `ANTHROPIC_API_KEY` (see `.env.example`) and everything else works without it.
 
 ## Stack
 
@@ -22,6 +22,7 @@ npm run dev         # http://localhost:3000
 npm run lint
 npm test         # Vitest unit + integration tests (integration needs TEST_DATABASE_URL)
 npm run build
+npm run check:env   # production configuration check (no values printed)
 ```
 
 ## Project layout
@@ -49,5 +50,8 @@ docs/               architecture, roadmap, setup, milestone notes
 - [Milestone 3 notes](docs/milestones/03-database.md) — PostgreSQL + Prisma, verification log
 - [Milestone 4 notes](docs/milestones/04-authentication.md) — authentication, security properties, verification log
 - [Milestone 5 notes](docs/milestones/05-goals-dsa-activity.md) — goals, DSA logging, coding time, limitations
+- [Milestones 6–9 notes](docs/milestones/06-09-completion.md) — skills & internships, reports, GitHub, AI mentor
+- [Milestone 10 notes](docs/milestones/10-hardening-deploy.md) — security headers, rate limits, monitoring, verification
+- [Deployment](docs/DEPLOYMENT.md) — env vars, migrations, Vercel, monitoring, rollback
 - [Database setup](docs/DATABASE-SETUP.md) — Neon/Supabase, env vars, commands
 - [Auth setup](docs/AUTH-SETUP.md) — secret, allowlist, GitHub OAuth App

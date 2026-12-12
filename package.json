@@ -10,6 +10,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check:env": "tsx scripts/check-env.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
@@ -51,5 +52,8 @@
   },
   "overrides": {
     "effect": "3.22.5"
+  },
+  "engines": {
+    "node": ">=20.9.0"
   }
 }

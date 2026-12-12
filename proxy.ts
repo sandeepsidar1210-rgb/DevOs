@@ -28,6 +28,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except the auth pages, Better Auth's API, Next internals and static files.
-  matcher: ["/((?!sign-in|sign-up|api/auth|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // Everything except the auth pages, Better Auth's API, the public health check, Next internals and static files.
+  matcher: ["/((?!sign-in|sign-up|api/auth|api/health$|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

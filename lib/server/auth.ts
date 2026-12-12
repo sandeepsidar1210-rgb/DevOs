@@ -6,6 +6,7 @@ import { nextCookies } from "better-auth/next-js";
 import type { PrismaClient } from "@/lib/generated/prisma/client";
 import { isEmailAllowed, parseAllowlist, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth/policy";
 import { accountSecurityOptions } from "@/lib/auth/security-options";
+import { AUTH_RATE_LIMIT } from "@/lib/security/rate-limit-rules";
 import { adoptDemoData } from "./adopt-demo-data";
 import { getDb } from "./db";
 
@@ -22,7 +23,8 @@ import { getDb } from "./db";
  *   from Settings while signed in, and only if GitHub's email is verified and
  *   matches. "Continue with GitHub" never links by email on its own
  *   (prevents pre-registration account takeovers).
- * - Rate limiting is always on (Better Auth defaults, stricter on sign-in).
+ * - Rate limiting is always on and stored in Postgres (`rate_limits`), so the
+ *   limits hold across server instances (M10). Stricter on sign-in/sign-up.
  */
 
 function requireEnv(name: string): string {
@@ -73,7 +75,13 @@ function createAuth(db: PrismaClient) {
       accountLinking: { ...accountSecurityOptions.accountLinking, trustedProviders: [...accountSecurityOptions.accountLinking.trustedProviders] },
     },
 
-    rateLimit: { enabled: true },
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      window: AUTH_RATE_LIMIT.window,
+      max: AUTH_RATE_LIMIT.max,
+      customRules: { ...AUTH_RATE_LIMIT.customRules },
+    },
 
     databaseHooks: {
       user: {

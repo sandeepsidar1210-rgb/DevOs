@@ -637,3 +637,17 @@ model MentorUsage {
   @@id([userId, date])
   @@map("mentor_usage")
 }
+
+/// Shared rate-limit counters (M10). Better Auth stores its auth limits here
+/// (`storage: "database"`), and lib/server/rate-limit.ts keeps DevOS's own
+/// limits under "app:" keys, so every server instance sees the same counts.
+model RateLimit {
+  id          String @id @default(cuid())
+  key         String @unique
+  count       Int
+  /// Unix time in milliseconds of the window's latest counted request.
+  lastRequest BigInt
+
+  @@index([lastRequest])
+  @@map("rate_limits")
+}

@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { reportError } from "@/lib/server/monitoring";
 import { ANSWER_MAX_TOKENS, type ChatMessage } from "../lib/mentor";
 
 /** The only place that talks to Claude. The API key stays on the server. */
@@ -81,8 +82,8 @@ export async function askClaude({ system, messages, effort, signal, onText }: Re
 
 /** Status only in the log: API error details could repeat what was sent. */
 function explain(error: unknown): MentorError {
-  if (error instanceof Anthropic.APIError) console.error(`[mentor] Claude API error ${error.status ?? "(connection)"} ${error.name}`);
-  else console.error("[mentor] unexpected error", error instanceof Error ? error.name : "");
+  const detail = error instanceof Anthropic.APIError ? `Claude API error ${error.status ?? "(connection)"}` : "unexpected error";
+  void reportError({ name: error instanceof Error ? error.name : "Error", message: detail }, { source: "mentor:claude" });
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return new MentorError("The Anthropic API key isn't accepted. Check ANTHROPIC_API_KEY.");
   if (error instanceof Anthropic.RateLimitError) return new MentorError("Claude is busy or your spending limit was reached. Try again later.");
   if (error instanceof Anthropic.NotFoundError) return new MentorError("The configured Claude model isn't available. Check DEVOS_MENTOR_MODEL.");

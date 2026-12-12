@@ -1,12 +1,13 @@
 /** AI mentor against the TEST database. Claude itself is faked; no request leaves the machine. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/lib/server/db";
-import { createTestUser, deleteTestUsers, resolveTestDatabaseUrl, useTestDatabase } from "@/lib/testing/test-database";
+import { clearRateLimits, createTestUser, deleteTestUsers, resolveTestDatabaseUrl, useTestDatabase } from "@/lib/testing/test-database";
 import { POST } from "@/app/api/mentor/route";
 import { deleteConversationAction, generateInsightAction } from "./actions";
 import { getConversation, getConversations } from "./data/queries";
 import { getMentorSummary } from "./data/summary";
 import { getRemainingRequests, reserveRequest } from "./data/usage";
+import { RATE_RULES } from "@/lib/security/rate-limit-rules";
 import { DAILY_OUTPUT_TOKENS, DAILY_REQUESTS, parseEvents } from "./lib/mentor";
 
 vi.mock("server-only", () => ({}));
@@ -85,6 +86,7 @@ describe.skipIf(!testUrl)("AI mentor (integration, test database)", () => {
     as(alice);
     Object.assign(claude, { calls: [], texts: ["Hello ", "there"], stop: "end_turn", fail: false });
     await getDb().mentorUsage.deleteMany({ where: { userId: alice } });
+    await clearRateLimits(getDb(), [alice, bob]);
   });
   afterAll(async () => {
     vi.unstubAllEnvs();
@@ -124,6 +126,23 @@ describe.skipIf(!testUrl)("AI mentor (integration, test database)", () => {
     expect(await generateInsightAction()).toMatchObject({ ok: false });
     vi.stubEnv("ANTHROPIC_API_KEY", "fake-key");
     expect(claude.calls).toHaveLength(0);
+  });
+
+  it("enforces the per-minute burst limit across chat and insights (M10)", async () => {
+    const { max } = RATE_RULES.mentor;
+    const results = await Promise.all(Array.from({ length: max + 4 }, () => post({ conversationId: null, message: "Burst" })));
+    const statuses = results.map((r) => r.status);
+    expect(statuses.filter((s) => s === 200)).toHaveLength(max);
+    const refused = results.find((r) => r.status === 429)!;
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect((await refused.json()).message).toMatch(/Too many requests/);
+    await Promise.all(results.filter((r) => r.status === 200).map((r) => r.text()));
+    expect(await generateInsightAction()).toMatchObject({ ok: false, message: expect.stringMatching(/Too many requests/) });
+    expect(claude.calls).toHaveLength(max); // refused requests never reach Claude
+    // Bob has his own budget.
+    as(bob);
+    expect((await post({ conversationId: null, message: "Mine" })).status).toBe(200);
+    await getDb().mentorConversation.deleteMany({ where: { userId: { in: [alice, bob] } } });
   });
 
   it("enforces the daily limit, in parallel and after deleting conversations", async () => {

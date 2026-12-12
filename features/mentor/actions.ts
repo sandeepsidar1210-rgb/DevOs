@@ -6,6 +6,8 @@ import { isId } from "@/lib/validation/fields";
 import { getCurrentUserId } from "@/lib/server/current-user";
 import { getDb } from "@/lib/server/db";
 import { getUserToday } from "@/lib/server/preferences";
+import { consumeRateLimit } from "@/lib/server/rate-limit";
+import { rateLimitedMessage } from "@/lib/security/rate-limit-rules";
 import { invalidInput, notFound, unexpected, type ActionResult } from "@/lib/server/action-result";
 import { weekStart } from "@/features/reports/lib/aggregate";
 import { askClaude, isMentorConfigured, MentorError } from "./data/claude";
@@ -18,6 +20,8 @@ export async function generateInsightAction(): Promise<ActionResult> {
   const userId = await getCurrentUserId();
   if (!isMentorConfigured()) return { ok: false, message: "The mentor isn't set up yet." };
   try {
+    const limit = await consumeRateLimit("mentor", userId);
+    if (!limit.allowed) return { ok: false, message: rateLimitedMessage(limit.retryAfter) };
     const [{ today }, summary] = await Promise.all([getUserToday(userId), getMentorSummary(userId)]);
     const reserved = await reserveRequest(userId);
     if (!reserved) return { ok: false, message: "You've reached today's AI limit. It resets at midnight UTC." };

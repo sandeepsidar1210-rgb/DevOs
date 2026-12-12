@@ -188,13 +188,15 @@ See [`ROADMAP.md`](./ROADMAP.md).
 - **Input validation** with Zod on every Server Action / Route Handler.
 - **GitHub OAuth**: minimal, read-only scopes (`read:user`, `user:email`; never `public_repo`, which can write); tokens encrypted at rest by the auth layer; never sent to the client.
 - **AI safety**: we send Claude only the summary data needed, and render its output as plain text, never HTML. The daily limit (`mentor_usage`) is counted before each request and isn't linked to conversations, so deleting them resets nothing. `features/mentor/data/summary.ts` is the full list of what is sent.
-- **Headers**: CSP and security headers before deployment; cookies `httpOnly`, `secure`, `sameSite=lax` (Better Auth defaults).
+- **Headers (M10)**: static CSP locked to `self` (scripts allow `unsafe-inline` because prerendered shells can't carry nonces), HSTS, `X-Frame-Options: DENY`, `nosniff`, Referrer and Permissions policies (`lib/security/headers.ts`); cookies `httpOnly`, `secure`, `sameSite=lax` (Better Auth defaults).
+- **Rate limits (M10)**: shared in Postgres (`rate_limits`): Better Auth per IP, DevOS per user for the mentor, GitHub sync and import.
+- **Monitoring (M10)**: `instrumentation.ts` reports server errors as redacted JSON logs (optional webhook); a production server refuses to start with unsafe configuration.
 - **Dependencies**: keep the list short; `npm audit` before each release.
 - **Database access** only in server-only modules (`lib/server/db.ts` imports `server-only`). Every query and Server Action filters by the server-resolved `userId`; writes use `where: { id, userId }` so a client can't touch another user's rows by guessing ids. Action arguments are shape-checked and re-validated on the server. Unexpected errors are logged server-side and returned as a generic message.
 - **Database constraints** back up app validation: foreign keys with cascades, `(userId, name)` unique indexes, and CHECK constraints (skill levels 1–5, non-negative minutes).
 - **Connections** use TLS (`sslmode=require`, which `pg` currently treats as `verify-full`; switch to `verify-full` explicitly before `pg` v9). The app uses the pooled URL; only the CLI uses the direct URL.
 - **Authentication (M4):** Better Auth with database sessions (httpOnly cookies), hashed passwords, encrypted OAuth tokens, rate limiting, CSRF origin checks, an allowlist-only sign-up, and explicit GitHub linking that requires a verified, matching email. Details: `docs/milestones/04-authentication.md`.
-- **Before deployment:** email verification and password reset (need an email provider), and a shared rate-limit store.
+- **Still open after M10:** email verification and password reset (need an email provider).
 
 ---
 

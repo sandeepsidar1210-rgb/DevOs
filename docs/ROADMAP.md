@@ -14,7 +14,7 @@ Each milestone ends with: `npm run lint`, `npm run build`, a browser check, and 
 | 7 | **GitHub Analytics** | Read-only sync of public data, contribution heatmap, trends, languages, repositories linked to projects. | ✅ Done |
 | 8 | **Productivity Reports** | Weekly/monthly aggregates, trends, export. | ✅ Done |
 | 9 | **AI Mentor** | Claude-powered chat and weekly insights from the user's own data, with daily limits. | ✅ Done |
-| 10 | **Hardening & deploy** | Security headers/CSP, rate limits, error monitoring, tests, deployment. | ⏳ Next |
+| 10 | **Hardening & deploy** | Security headers/CSP, rate limits, error monitoring, tests, deployment. | ✅ Done (deploy pending owner) |
 
 ---
 
@@ -107,3 +107,11 @@ See [`milestones/05-goals-dsa-activity.md`](./milestones/05-goals-dsa-activity.m
 ## Milestones 6–9 — Skills & Internships, Reports, GitHub, AI Mentor
 
 Built together on one additive migration (`20261211120000_m6_m9`). See [`milestones/06-09-completion.md`](./milestones/06-09-completion.md).
+
+---
+
+## Milestone 10 — Hardening & deployment
+
+Strict security headers and CSP, shared Postgres-backed rate limits (Better Auth and DevOS's own), redacted error monitoring with an optional webhook, a configuration check that blocks unsafe production starts, `/api/health`, a test that every Server Action authenticates, and a deployment guide. The code is ready. Applying the `m6_m9` and `m10_rate_limits` migrations to production and deploying are left to the owner.
+
+See [`milestones/10-hardening-deploy.md`](./milestones/10-hardening-deploy.md) and [`DEPLOYMENT.md`](./DEPLOYMENT.md).

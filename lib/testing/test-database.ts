@@ -59,6 +59,15 @@ export async function createTestUser(db: PrismaClient, scope: string, label: str
   return user.id;
 }
 
+/**
+ * Reset DevOS's own rate-limit counters (keys "app:<rule>:<userId>") for these
+ * test users, so suites that send many requests test their feature, not the
+ * burst limit. Only the given users' keys are touched.
+ */
+export async function clearRateLimits(db: PrismaClient, userIds: string[]): Promise<void> {
+  await db.rateLimit.deleteMany({ where: { OR: userIds.map((id) => ({ key: { startsWith: "app:", endsWith: `:${id}` } })) } });
+}
+
 /** Delete this scope's integration-test users (and, by cascade, their rows). */
 export async function deleteTestUsers(db: PrismaClient, scope: string): Promise<number> {
   if (!/^[a-z0-9]+$/.test(scope)) throw new Error("Test scope must be lowercase letters/digits.");

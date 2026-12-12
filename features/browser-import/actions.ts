@@ -5,6 +5,8 @@ import { isRecord } from "@/lib/guards";
 import { getCurrentUserId } from "@/lib/server/current-user";
 import { getDb } from "@/lib/server/db";
 import { invalidInput, unexpected } from "@/lib/server/action-result";
+import { consumeRateLimit } from "@/lib/server/rate-limit";
+import { rateLimitedMessage } from "@/lib/security/rate-limit-rules";
 import { projectStatusMap } from "@/features/projects/data/mappers";
 import { parseProjects, validateProject } from "@/features/projects/lib/validation";
 import { skillCategoryMap } from "@/features/skills/data/mappers";
@@ -30,6 +32,8 @@ export async function importBrowserDataAction(raw: unknown): Promise<ImportResul
   if (!projects || !skills || projects.length > MAX_ITEMS || skills.length > MAX_ITEMS) return invalidInput as ImportResult;
 
   const userId = await getCurrentUserId();
+  const limit = await consumeRateLimit("browserImport", userId);
+  if (!limit.allowed) return { ok: false, message: rateLimitedMessage(limit.retryAfter) };
   const db = getDb();
   const result = { ok: true as const, projects: { imported: 0, skipped: 0 }, skills: { imported: 0, skipped: 0 } };
 

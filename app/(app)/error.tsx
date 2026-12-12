@@ -16,7 +16,8 @@ import { EmptyState } from "@/components/shared/empty-state";
  */
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    // Replace with an error-reporting service in Milestone 10.
+    // Server errors are already reported by instrumentation.ts (M10) under this digest.
+    // Browser-side errors stay in the browser console: there is no client error endpoint.
     console.error(error);
   }, [error]);
 

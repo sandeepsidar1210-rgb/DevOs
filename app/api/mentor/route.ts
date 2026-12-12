@@ -6,6 +6,9 @@ import { recordUsage, reserveRequest } from "@/features/mentor/data/usage";
 import { CHAT_PROMPT, chatSchema, conversationTitle, MAX_CONVERSATIONS, recentHistory, type ChatEvent } from "@/features/mentor/lib/mentor";
 import { getCurrentUser } from "@/lib/server/current-user";
 import { getDb } from "@/lib/server/db";
+import { reportError } from "@/lib/server/monitoring";
+import { consumeRateLimit } from "@/lib/server/rate-limit";
+import { rateLimitedMessage } from "@/lib/security/rate-limit-rules";
 
 const refuse = (status: number, message: string) => Response.json({ message }, { status });
 
@@ -27,6 +30,10 @@ export async function POST(request: Request) {
   const parsed = chatSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return refuse(400, parsed.error.issues[0]?.message ?? "The request was invalid.");
   if (!isMentorConfigured()) return refuse(503, "The mentor isn't set up yet.");
+  const limit = await consumeRateLimit("mentor", user.id);
+  if (!limit.allowed) {
+    return Response.json({ message: rateLimitedMessage(limit.retryAfter) }, { status: 429, headers: { "retry-after": String(limit.retryAfter) } });
+  }
 
   const userId = user.id;
   const { conversationId, message } = parsed.data;
@@ -81,14 +88,14 @@ export async function POST(request: Request) {
         );
         send({ type: "done" });
       } catch (error) {
-        if (!(error instanceof MentorError) && !abort.signal.aborted) console.error("[mentor] chat failed", error instanceof Error ? error.name : "");
+        if (!(error instanceof MentorError) && !abort.signal.aborted) await reportError(error, { source: "route:/api/mentor", method: "POST", path: "/api/mentor" });
         send({ type: "error", message: error instanceof MentorError ? error.userMessage : "The mentor stopped unexpectedly. Try again." });
       } finally {
         // Keep whatever was answered, unless the conversation was deleted meanwhile.
         if (answer.trim()) {
           await db.mentorMessage
             .create({ data: { role: "ASSISTANT", content: answer, conversation: { connect: { id: conversation } } } })
-            .catch(() => console.error("[mentor] the answer wasn't saved (conversation deleted?)"));
+            .catch((error) => reportError(error, { source: "route:/api/mentor:save-answer" }));
         }
         if (!abort.signal.aborted) controller.close();
         finish();

@@ -7,6 +7,8 @@ import { getCurrentUserId } from "@/lib/server/current-user";
 import { getDb } from "@/lib/server/db";
 import { invalidInput, notFound, unexpected, type ActionResult } from "@/lib/server/action-result";
 import { Refuse, runSerializable } from "@/lib/server/transactions";
+import { consumeRateLimit } from "@/lib/server/rate-limit";
+import { rateLimitedMessage } from "@/lib/security/rate-limit-rules";
 import { fetchGitHubData, getGitHubToken, GitHubError } from "./data/client";
 import { getGitHubLink } from "./data/queries";
 import { SYNC_COOLDOWN_MS, type SyncedRepository } from "./lib/github";
@@ -33,6 +35,9 @@ export async function syncGitHubAction(): Promise<ActionResult> {
     if (previous?.githubId === link.githubId && previous.lastSyncedAt && now.getTime() - previous.lastSyncedAt.getTime() < SYNC_COOLDOWN_MS) {
       return { ok: false, message: "Synced less than a minute ago. Try again shortly." };
     }
+    // The cooldown only follows successful syncs; this also caps failing ones.
+    const limit = await consumeRateLimit("githubSync", userId);
+    if (!limit.allowed) return { ok: false, message: rateLimitedMessage(limit.retryAfter) };
 
     const data = await fetchGitHubData(await getGitHubToken(userId, link.rowId), now);
     if (data.githubId !== link.githubId) throw new GitHubError("GitHub returned a different account. Reconnect GitHub in Settings.");
