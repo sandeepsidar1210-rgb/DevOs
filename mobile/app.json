@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "DevOS",
+    "slug": "devos-mobile",
+    "scheme": "com.devos.mobile",
+    "version": "0.1.0",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#090B10",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "com.devos.app",
+      "versionCode": 1,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/foreground.png",
+        "backgroundColor": "#090B10",
+        "monochromeImage": "./assets/monochrome.png"
+      },
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.devos.mobile"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#090B10",
+          "image": "./assets/splash.png",
+          "imageWidth": 164,
+          "resizeMode": "contain"
+        }
+      ],
+      "./plugins/android-build.js"
+    ]
+  }
+}

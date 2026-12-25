@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, fromDateKey, todayKey } from "@/lib/dates";
+import { transferDemoProblems, resetDemoProblems } from "@/prisma/demo-problems";
 import { getDb } from "@/lib/server/db";
 import { createTestUser, deleteTestUsers, resolveTestDatabaseUrl, useTestDatabase } from "@/lib/testing/test-database";
 import { getDsaCounts, getUserProblems } from "./data/queries";
@@ -78,6 +79,32 @@ describe.skipIf(!testUrl)("DSA actions (integration, test database)", () => {
   beforeEach(async () => {
     await db().dsaUserProblem.deleteMany({ where: { userId: { in: [alice, bob] } } });
     as(alice);
+  });
+
+  it("demo adoption moves the parent and all attempts together", async () => {
+    as(alice);
+    for (let i = 0; i < 2; i++) expect((await logProblemAction(fresh("Demo"))).ok).toBe(true);
+    const before = await problemsOf(alice);
+    await db().$transaction([transferDemoProblems(db(), alice, bob)]);
+    expect(await problemsOf(bob)).toEqual(before);
+    expect(await problemsOf(alice)).toEqual([]);
+  });
+
+  it("repeated demo resets free the unique key without deleting another user's data", async () => {
+    const input = fresh("Reset");
+    as(bob);
+    expect((await logProblemAction(input)).ok).toBe(true);
+    const untouched = await problemsOf(bob);
+    as(alice);
+    for (let i = 0; i < 2; i++) {
+      expect((await logProblemAction(input)).ok).toBe(true);
+      const { id, problemId, userId, title, difficulty, topics } = await db().dsaUserProblem.findFirstOrThrow({ where: { userId: alice } });
+      await db().$transaction([resetDemoProblems(db(), alice)]);
+      expect(await db().dsaAttempt.count({ where: { userProblemId: id } })).toBe(0);
+      await db().dsaUserProblem.create({ data: { problemId, userId, title, difficulty, topics } });
+      await resetDemoProblems(db(), alice);
+    }
+    expect(await problemsOf(bob)).toEqual(untouched);
   });
 
   it("logs a new problem: catalog identity + the user's own copy + one attempt", async () => {

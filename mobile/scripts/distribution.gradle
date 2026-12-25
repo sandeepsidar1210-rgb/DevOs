@@ -1,0 +1,56 @@
+// Applied from the generated app module. QA is a separate package and uses
+// the local debug certificate, with Hermes bundled and developer support off.
+def secrets = new Properties()
+def signingFile = new File(System.getProperty("user.home"), ".devos/android.properties")
+if (signingFile.isFile()) signingFile.withInputStream { secrets.load(it) }
+
+android {
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        // Leave room for CMake's hash and gesture-handler's long object filename.
+        externalNativeBuild.cmake.buildStagingDirectory = rootProject.file("../.cxx")
+        defaultConfig.externalNativeBuild.cmake.arguments.add("-DCMAKE_OBJECT_PATH_MAX=255")
+    }
+    signingConfigs {
+        distribution {
+            if (signingFile.isFile()) {
+                storeFile file(secrets.getProperty("storeFile"))
+                storePassword secrets.getProperty("storePassword")
+                keyAlias secrets.getProperty("keyAlias")
+                keyPassword secrets.getProperty("keyPassword")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.distribution
+        }
+        qa {
+            initWith release
+            applicationIdSuffix ".qa"
+            versionNameSuffix "-qa"
+            matchingFallbacks = ['release']
+            signingConfig signingConfigs.debug
+            debuggable false
+        }
+    }
+}
+
+def target = System.getenv("DEVOS_ANDROID_TARGET")
+def origin = System.getenv("EXPO_PUBLIC_API_URL")
+tasks.configureEach { task ->
+    if (task.name == "preReleaseBuild" || task.name == "preQaBuild") {
+        boolean qa = task.name == "preQaBuild"
+        task.doFirst {
+            if (qa) {
+                if (target != "qa" || origin != "http://localhost:3000") throw new GradleException("Use npm run apk:qa")
+            } else {
+                if (!(target in ["apk","aab"]) || !origin?.startsWith("https://") || origin != rootProject.file("../production-origin.txt").text.trim() || System.getenv("EXPO_PUBLIC_DEVOS_QA") || !signingFile.isFile())
+                    throw new GradleException("Configure production HTTPS and signing, then use npm run apk or npm run aab")
+            }
+        }
+    }
+    if (task.name.startsWith("createBundle") && task.name.endsWith("JsAndAssets")) {
+        task.inputs.property("devosOrigin", origin ?: "")
+        task.inputs.dir(rootProject.file("../../shared"))
+    }
+}

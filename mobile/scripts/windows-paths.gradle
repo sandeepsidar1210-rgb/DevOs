@@ -1,0 +1,12 @@
+// CMake hashes long object names sooner so Windows Ninja can create directories.
+if (System.getProperty("os.name").startsWith("Windows")) {
+    subprojects { module ->
+        if (module.name == "react-native-reanimated") {
+            module.pluginManager.withPlugin("com.android.library") {
+                module.extensions.getByName("androidComponents").finalizeDsl { dsl ->
+                    dsl.defaultConfig.externalNativeBuild.cmake.arguments.add("-DCMAKE_OBJECT_PATH_MAX=245")
+                }
+            }
+        }
+    }
+}

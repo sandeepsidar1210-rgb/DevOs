@@ -112,6 +112,6 @@ Built together on one additive migration (`20261211120000_m6_m9`). See [`milesto
 
 ## Milestone 10 — Hardening & deployment
 
-Strict security headers and CSP, shared Postgres-backed rate limits (Better Auth and DevOS's own), redacted error monitoring with an optional webhook, a configuration check that blocks unsafe production starts, `/api/health`, a test that every Server Action authenticates, and a deployment guide. The code is ready. Applying the `m6_m9` and `m10_rate_limits` migrations to production and deploying are left to the owner.
+Strict security headers and CSP, shared Postgres-backed rate limits (Better Auth and DevOS's own), redacted error monitoring with an optional webhook, a configuration check that blocks unsafe production starts, `/api/health`, a test that every Server Action authenticates, and a deployment guide. The code is ready. All six migrations were verified on production with no drift. Hosting is a separate release step.
 
 See [`milestones/10-hardening-deploy.md`](./milestones/10-hardening-deploy.md) and [`DEPLOYMENT.md`](./DEPLOYMENT.md).

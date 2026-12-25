@@ -41,10 +41,10 @@ DevOS uses Cache Components, so page shells are prerendered. Next's CSP guide sa
 
 | Migration | devos-test | production |
 | --- | --- | --- |
-| `20261211120000_m6_m9` | ✅ applied | ⏳ pending |
-| `20261212120000_m10_rate_limits` | ✅ applied, no drift | ⏳ pending |
+| `20261211120000_m6_m9` | ✅ applied | ✅ applied |
+| `20261212120000_m10_rate_limits` | ✅ applied, no drift | ✅ applied |
 
-Apply them to production with `npm run db:deploy` before deploying. See [DEPLOYMENT.md](../DEPLOYMENT.md).
+All six migrations were verified on production with no drift. See [DEPLOYMENT.md](../DEPLOYMENT.md).
 
 ## Limitations
 

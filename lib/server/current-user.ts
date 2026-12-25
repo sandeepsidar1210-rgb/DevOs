@@ -5,12 +5,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getAuth } from "./auth";
 
-export interface CurrentUser {
-  id: string;
-  name: string;
-  email: string;
-  image: string | null;
-}
+import type { Profile } from "@/shared/profile";
+export type CurrentUser = Profile;
 
 /**
  * Data Access Layer: the single place that decides who the current user is.
@@ -32,11 +28,16 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // (a runtime prefetch). Creating the auth instance uses random values, which
   // that prerender forbids; `connection()` makes the session check truly per-request.
   await connection();
+  return resolveSessionUser(requestHeaders);
+});
+
+/** Shared by web and API. Only return the authenticated account. */
+export async function resolveSessionUser(requestHeaders: Headers): Promise<CurrentUser | null> {
   const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
   const { id, name, email, image } = session.user;
   return { id, name, email, image: image ?? null };
-});
+}
 
 /**
  * The signed-in user's id, or a redirect to /sign-in.

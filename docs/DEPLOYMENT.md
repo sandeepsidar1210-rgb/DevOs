@@ -11,12 +11,12 @@ DevOS is a standard Next.js 16 app that needs **Node.js 20.9+** and **PostgreSQL
    ```bash
    npx prisma migrate status          # uses DIRECT_URL from .env.local
    ```
-   As of M10, production still needs:
+   Production has all six migrations applied with no drift. The last two were:
    - `20261211120000_m6_m9`: M6–M9 tables (skills evidence, internships, GitHub, reports, mentor)
    - `20261212120000_m10_rate_limits`: the shared rate-limit table
 
    Both only **add** tables, nullable columns and indexes. Existing rows aren't changed.
-3. **Apply them** (when you're ready, against production):
+3. **Only for a database with reviewed pending migrations**, apply them once:
    ```bash
    npm run db:deploy                  # prisma migrate deploy
    ```

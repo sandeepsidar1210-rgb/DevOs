@@ -1,4 +1,5 @@
 import "server-only";
+import { transferDemoProblems } from "../../prisma/demo-problems";
 import { getDb } from "./db";
 import { DEMO_USER_EMAIL } from "./demo-user";
 
@@ -25,7 +26,7 @@ export async function adoptDemoData(newUserId: string): Promise<number> {
   const results = await db.$transaction([
     db.project.updateMany(from),
     db.skill.updateMany(from),
-    db.dsaAttempt.updateMany(from),
+    transferDemoProblems(db, demo.id, newUserId),
     db.application.updateMany(from),
     db.prepItem.updateMany(from),
     db.goal.updateMany(from),

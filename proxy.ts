@@ -17,7 +17,7 @@ import { getSessionCookie } from "better-auth/cookies";
 export function proxy(request: NextRequest) {
   // Only intercept page navigations. Server Action POSTs and data requests
   // must reach the app, which answers them with a proper auth response.
-  if (request.method !== "GET" || request.headers.has("next-action")) return NextResponse.next();
+  if (request.nextUrl.pathname.startsWith("/api/v1/") || request.method !== "GET" || request.headers.has("next-action")) return NextResponse.next();
 
   if (getSessionCookie(request)) return NextResponse.next();
 
@@ -29,5 +29,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except the auth pages, Better Auth's API, the public health check, Next internals and static files.
-  matcher: ["/((?!sign-in|sign-up|api/auth|api/health$|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/((?!sign-in|sign-up|api/v1(?:/|$)|api/auth|api/health$|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

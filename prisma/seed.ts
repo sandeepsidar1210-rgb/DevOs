@@ -12,6 +12,7 @@
  * Safe by default: it never overwrites data you've created unless you pass --reset.
  */
 import { PrismaPg } from "@prisma/adapter-pg";
+import { resetDemoProblems } from "./demo-problems";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 import { addDays, fromDateKey, todayKey } from "@/lib/dates";
 import { activityCategoryMap, goalCategoryMap } from "@/features/dashboard/data/mappers";
@@ -80,7 +81,7 @@ async function main() {
     await db.$transaction([
       db.project.deleteMany({ where: { userId: user.id } }), // tasks cascade
       db.skill.deleteMany({ where: { userId: user.id } }),
-      db.dsaAttempt.deleteMany({ where: { userId: user.id } }),
+      resetDemoProblems(db, user.id), // attempts cascade
       db.application.deleteMany({ where: { userId: user.id } }),
       db.prepItem.deleteMany({ where: { userId: user.id } }),
       db.goal.deleteMany({ where: { userId: user.id } }),

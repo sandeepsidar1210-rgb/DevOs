@@ -1,4 +1,5 @@
 import "server-only";
+import { mobileAuth } from "@/lib/auth/mobile";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
@@ -103,7 +104,8 @@ function createAuth(db: PrismaClient) {
     },
 
     // Lets Better Auth set cookies when its API is called from Server Actions / Server Components.
-    plugins: [nextCookies()],
+    trustedOrigins: mobileAuth.trustedOrigins,
+    plugins: [...mobileAuth.plugins, nextCookies()],
   });
 }
 

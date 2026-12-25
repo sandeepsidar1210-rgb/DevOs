@@ -24,9 +24,10 @@ if ([pooled, direct].filter(Boolean).some((real) => real === test || host(real) 
   process.exit(1);
 }
 
-console.log("▶ Dev server on the TEST database (devos-test). Real data is not used.");
+console.log("▶ Next.js server on the TEST database (devos-test). Real data is not used.");
 const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
-const child = spawn(process.execPath, [nextBin, "dev", ...process.argv.slice(2)], {
+const built = process.argv[2] === "--built";
+const child = spawn(process.execPath, [nextBin, built ? "start" : "dev", ...process.argv.slice(built ? 3 : 2)], {
   stdio: "inherit",
   env: { ...process.env, DATABASE_URL: test, DIRECT_URL: test },
 });
