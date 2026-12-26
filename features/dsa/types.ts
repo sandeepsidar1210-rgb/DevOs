@@ -1,7 +1,9 @@
-export const difficulties = ["Easy", "Medium", "Hard"] as const;
+import { difficulties, platforms, attemptOutcomes, problemStatuses } from "@/shared/options";
+export { difficulties, platforms, attemptOutcomes, problemStatuses };
+
 export type Difficulty = (typeof difficulties)[number];
 
-export const platforms = ["LeetCode", "Codeforces", "GeeksforGeeks", "HackerRank"] as const;
+
 export type Platform = (typeof platforms)[number];
 
 export interface TopicCount {
@@ -12,11 +14,11 @@ export interface TopicCount {
 // ─── Since M5b: a user's own problems, each with its attempts ───────────────
 
 /** The result of one attempt (M5b decision C). */
-export const attemptOutcomes = ["Solved", "Solved with help", "Not solved"] as const;
+
 export type AttemptOutcome = (typeof attemptOutcomes)[number];
 
 /** Shown per problem; computed, never stored (see `problemStatus`). */
-export const problemStatuses = ["Solved", "Revisit", "Unsolved"] as const;
+
 export type ProblemDisplayStatus = (typeof problemStatuses)[number];
 
 export interface AttemptEntry {

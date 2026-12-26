@@ -1,3 +1,4 @@
+import { matchesProblem } from "@/shared/options";
 import { isWithinLastDays } from "@/lib/format";
 import { problemSlug, slugify } from "./urls";
 import {
@@ -91,14 +92,7 @@ export function averageSolveTime(problems: UserProblem[]): number {
 }
 
 export function filterProblems(problems: UserProblem[], filters: UserProblemFilters): UserProblem[] {
-  const q = filters.query.trim().toLowerCase();
-  return problems.filter(
-    (p) =>
-      (filters.difficulty === "All" || p.difficulty === filters.difficulty) &&
-      (filters.platform === "All" || p.platform === filters.platform) &&
-      (filters.status === "All" || problemStatus(p) === filters.status) &&
-      (q === "" || p.title.toLowerCase().includes(q) || p.topics.some((t) => t.toLowerCase().includes(q))),
-  );
+  return problems.filter(p => matchesProblem(p, problemStatus(p), filters));
 }
 
 /** Most recently attempted first; ties by title. */

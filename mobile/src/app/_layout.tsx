@@ -13,7 +13,7 @@ function Routes() {
     const sub = AppState.addEventListener("change", state => focusManager.setFocused(state === "active"));
     return () => sub.remove();
   }, []);
-  if (profile.isPending || profile.isError) return <View style={[ui.page, ui.content]}>
+  if (profile.isPending || (profile.isError && !profile.data)) return <View style={[ui.page, ui.content]}>
     {profile.isError ? <>
       <Text style={ui.title}>Unable to load your profile</Text>
       <Text style={ui.caption}>Check your connection and try again.</Text>
@@ -21,7 +21,7 @@ function Routes() {
     </> : <ActivityIndicator color={colors.accent}/>}
   </View>;
   return <Stack screenOptions={{ headerShown: false, contentStyle: ui.page }}>
-    <Stack.Protected guard={!!profile.data}><Stack.Screen name="index" /></Stack.Protected>
+    <Stack.Protected guard={!!profile.data}><Stack.Screen name="(tabs)" /></Stack.Protected>
     <Stack.Protected guard={!profile.data}><Stack.Screen name="sign-in" /></Stack.Protected>
   </Stack>;
 }

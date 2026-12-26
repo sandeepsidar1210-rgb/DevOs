@@ -1,3 +1,5 @@
+import { GOAL_CATEGORIES } from "@/shared/options";
+export { GOAL_CATEGORIES };
 import { z } from "zod";
 import { addDays, isDateKey } from "@/lib/dates";
 import { formatShortDate, formatWeekday } from "@/lib/format";
@@ -8,7 +10,7 @@ import type { GoalCategory } from "@/features/dashboard/types";
  * Server Actions call these, and they are unit-tested on their own.
  */
 
-export const GOAL_CATEGORIES = ["DSA", "Project", "Learning", "Career"] as const satisfies readonly GoalCategory[];
+
 export const GOAL_TITLE_MAX = 200;
 /** Per user, per day. Protects against runaway or abusive input. */
 export const MAX_GOALS_PER_DAY = 50;

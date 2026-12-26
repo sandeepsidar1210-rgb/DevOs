@@ -10,10 +10,11 @@ import type { ActivityEntry, ProjectOption } from "../types";
  * the project join can only ever return the user's own project, because the
  * actions only link those (checked in the same transaction as the write).
  */
-export async function getActivityEntries(userId: string, start: string, end: string): Promise<ActivityEntry[]> {
+export async function getActivityEntries(userId: string, start: string, end: string, latest?: number): Promise<ActivityEntry[]> {
   const rows = await getDb().activityLog.findMany({
     where: { userId, date: { gte: fromDateKey(start), lte: fromDateKey(end) } },
-    orderBy: [{ date: "desc" }, { createdAt: "asc" }, { id: "asc" }],
+    take: latest,
+    orderBy: [{ date: "desc" }, { createdAt: latest ? "desc" : "asc" }, { id: "asc" }],
     select: {
       id: true,
       date: true,

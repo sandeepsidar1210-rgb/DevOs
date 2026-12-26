@@ -1,3 +1,5 @@
+import { ACTIVITY_CATEGORIES } from "@/shared/options";
+export { ACTIVITY_CATEGORIES };
 import { z } from "zod";
 import { isDateKey } from "@/lib/dates";
 import { formatMinutes, formatShortDate } from "@/lib/format";
@@ -29,7 +31,7 @@ export const ACTIVITY_LIMITS = {
   earliestDate: "2000-01-01",
 } as const;
 
-export const ACTIVITY_CATEGORIES = ["projects", "dsa", "learning"] as const satisfies readonly ActivityCategoryKey[];
+
 
 export const ACTIVITY_CATEGORY_LABELS: Record<ActivityCategoryKey, string> = {
   projects: "Projects",

@@ -6,7 +6,7 @@ import { profileSchema } from "../../../shared/profile";
 import { apiOrigin } from "./origin";
 
 const local = __DEV__ || process.env.EXPO_PUBLIC_DEVOS_QA === "1";
-const baseURL = apiOrigin(process.env.EXPO_PUBLIC_API_URL ?? (local ? "http://localhost:3000" : undefined), local);
+export const baseURL = apiOrigin(process.env.EXPO_PUBLIC_API_URL ?? (local ? "http://localhost:3000" : undefined), local);
 export const auth = createAuthClient({
   baseURL,
   plugins: [expoClient({

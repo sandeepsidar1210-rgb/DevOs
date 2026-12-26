@@ -35,7 +35,9 @@ export function isWriteConflict(error: unknown): boolean {
 
 export const writeConflict = { ok: false, message: "Another change was saved at the same moment. Please try again." } as const;
 
+export const saveFailed = { ok: false, message: "Something went wrong while saving. Please try again." } as const;
+
 export function unexpected(error: unknown, context: string): { ok: false; message: string } {
   void reportError(error, { source: `action:${context}` });
-  return { ok: false, message: "Something went wrong while saving. Please try again." };
+  return saveFailed;
 }
