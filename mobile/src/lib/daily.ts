@@ -8,12 +8,12 @@ class RequestError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-async function request(client: QueryClient, owner: string, path: string, body?: unknown, signal?: AbortSignal) {
+export async function request(client: QueryClient, owner: string, path: string, body?: unknown, signal?: AbortSignal) {
   const cookie = await auth.getCookie();
   if (!cookie || client.getQueryData(me.queryKey)?.id !== owner) throw new RequestError("Please sign in again.", 401);
   const controller = new AbortController();
   const abort = () => controller.abort();
-  const timeout = setTimeout(abort, 20000);
+  const timeout = setTimeout(abort, path === "github" && body ? 120000 : 25000);
   signal?.addEventListener("abort", abort);
   try {
     if (signal?.aborted) abort();
@@ -25,7 +25,7 @@ async function request(client: QueryClient, owner: string, path: string, body?: 
     if (response.status === 401 && client.getQueryData(me.queryKey)?.id === owner) {
       await client.cancelQueries({ queryKey: me.queryKey });
       client.setQueryData(me.queryKey, null);
-      client.removeQueries({ queryKey: ["daily", owner] });
+      client.removeQueries({ predicate: q => q.queryKey[1] === owner });
       throw new RequestError("Please sign in again.", 401);
     }
     const json = await response.json();

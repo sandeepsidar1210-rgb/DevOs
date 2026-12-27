@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl,
+import { Skeleton } from "./skeleton";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl,
   ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -9,22 +10,22 @@ import type { Goal, TimeEntry } from "../../../shared/daily";
 import { useWrite } from "../lib/daily";
 
 export const s = StyleSheet.create({
-  wrap: { paddingHorizontal: 19, paddingTop: 22, paddingBottom: 42, gap: 17, maxWidth: 660, width: "100%", alignSelf: "center", flexGrow: 1 },
+  wrap: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 34, gap: 15, maxWidth: 660, width: "100%", alignSelf: "center", flexGrow: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   split: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   flex: { flex: 1 }, gap: { gap: 10 },
   kicker: { fontWeight: "700", fontSize: 11, color: "#B2A8FF", letterSpacing: 1.6, textTransform: "uppercase" },
-  heading: { fontWeight: "700", color: c.ink, fontSize: 20, letterSpacing: -0.4 },
+  heading: { fontWeight: "700", color: c.ink, fontSize: 19, letterSpacing: -0.45 },
   number: { fontWeight: "700", fontSize: 25, color: c.ink, letterSpacing: -0.8, fontVariant: ["tabular-nums"] },
   meta: { fontSize: 13, lineHeight: 19, color: c.quiet },
   body: { fontSize: 16, lineHeight: 22, fontWeight: "500", color: c.ink },
   hair: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#33394A", paddingTop: 10 },
-  highlight: { backgroundColor: "#191830", borderColor: "#363157" },
+  highlight: { backgroundColor: "#181B32", borderColor: "#343859" },
   small: { paddingHorizontal: 12, minHeight: 44, minWidth: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  option: { borderRadius: 15, minHeight: 44, justifyContent: "center", paddingHorizontal: 14, backgroundColor: "#1A1F2B", borderWidth: 1, borderColor: c.line },
-  active: { backgroundColor: "#282149", borderColor: c.accent },
+  option: { borderRadius: 12, minHeight: 44, justifyContent: "center", paddingHorizontal: 12, backgroundColor: "#181F2E", borderWidth: 1, borderColor: c.line },
+  active: { backgroundColor: "#2D2950", borderColor: c.accent },
   muted: { opacity: 0.55 },
-  track: { backgroundColor: "#303248", height: 7, borderRadius: 6, overflow: "hidden" },
+  track: { backgroundColor: "#303248", height: 6, borderRadius: 6, overflow: "hidden" },
   check: { width: 25, height: 25, borderWidth: 1.5, borderRadius: 9, borderColor: "#747F98", alignItems: "center", justifyContent: "center" },
   checked: { borderColor: c.success, backgroundColor: c.success },
   center: { flexGrow: 1, justifyContent: "center", gap: 16, alignItems: "stretch" },
@@ -63,7 +64,7 @@ export function Page<T extends { timeZone: string; today: string }>({ title, que
         <Action title="Retry" busy={query.isFetching} onPress={refresh}/>
       </View>}
       {query.data ? children(query.data) : query.isPending ?
-        <View style={s.center}><ActivityIndicator accessibilityLabel={"Loading " + title} color={c.accent} size="large"/></View> : null}
+        <Skeleton/> : null}
     </ScrollView>
   </SafeAreaView>;
 }
@@ -131,11 +132,11 @@ export function Meter({ value, target, color = c.accent }: { value: number; targ
   </View>;
 }
 
-export function GoalList({ goals, edit }: { goals: Goal[]; edit?: (goal: Goal) => void }) {
+export function GoalList({ goals, edit, open }: { goals: Goal[]; open?: () => void; edit?: (goal: Goal) => void }) {
   const write = useWrite("goals");
   const count = goals.filter(goal => goal.completed).length;
   return <View style={ui.panel}>
-    <View style={s.split}><Text style={s.heading}>Daily goals</Text><Text style={ui.label}>{count} / {goals.length}</Text></View>
+    <View style={s.split}><Text style={s.heading}>Daily goals</Text>{open ? <LinkButton title={goals.length ? "Manage →" : "Plan →"} onPress={open}/> : <Text style={ui.label}>{count} / {goals.length}</Text>}</View>
     {goals.length ? <Meter value={count} target={goals.length} color={c.success}/> :
       <Text style={ui.caption}>Plan one small win for the day.</Text>}
     {goals.map(goal => <View key={goal.id} style={[s.row, s.hair]}>
@@ -145,7 +146,7 @@ export function GoalList({ goals, edit }: { goals: Goal[]; edit?: (goal: Goal) =
         onPress={() => write.save({ op: "complete", id: goal.id, completed: !goal.completed })}>
         <View style={[s.check, goal.completed && s.checked]}>{goal.completed && <Text style={{ color: c.background }}>✓</Text>}</View>
         <View style={s.flex}><Text style={[s.body, goal.completed && { textDecorationLine: "line-through", color: c.quiet }]}>{goal.title}</Text>
-          <Text style={s.meta}>{goal.category}</Text></View>
+          <Text style={[s.meta, { color: ({ DSA: "#83BAFF", Career: "#FFBE81", Learning: "#62DCC0", Project: "#B7A9FF" })[goal.category] }]}>{goal.category}</Text></View>
       </Pressable>
       {edit && <LinkButton title="Edit" hint={"Edit " + goal.title} disabled={write.busy} onPress={() => edit(goal)}/>}
     </View>)}
@@ -171,10 +172,11 @@ export function Bars({ days }: { days: { date: string; minutes: number }[] }) {
   return <View style={{ flexDirection: "row", gap: 7 }}>
     {days.map((day, i) => <View key={day.date} accessible accessibilityLabel={label(day.date) + ", " + duration(day.minutes)}
       style={[s.flex, { alignItems: "center", gap: 7 }]}>
-      <View style={{ height: 84, backgroundColor: "#23263A", width: "70%", justifyContent: "flex-end", borderRadius: 7 }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[s.meta, { fontSize: 11, fontVariant: ["tabular-nums"] }]}>{day.minutes ? duration(day.minutes) : "–"}</Text>
+      <View style={{ height: 84, backgroundColor: "#252A40", width: "62%", justifyContent: "flex-end", borderRadius: 7 }}>
         {!!day.minutes && <View style={{ height: Math.max(4, 84 * day.minutes / max), backgroundColor: i === days.length - 1 ? c.success : c.accent, borderRadius: 7 }}/>}
       </View>
-      <Text style={s.meta}>{label(day.date, "day").slice(0, 2)}</Text>
+      <Text style={[s.meta, { color: i === days.length - 1 ? c.success : c.quiet }]}>{label(day.date, "day").slice(0, 2)}</Text>
     </View>)}
   </View>;
 }

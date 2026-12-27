@@ -1,8 +1,9 @@
+import { ProgressSummary } from "../../components/progress";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 import { GOAL_CATEGORIES } from "../../../../shared/options";
 import type { Goal } from "../../../../shared/daily";
-import { Choices, DateNav, Field, GoalList, LinkButton, Meter, Page, Sheet, s } from "../../components/daily";
+import { Choices, DateNav, Field, GoalList, LinkButton, Page, Sheet, s } from "../../components/daily";
 import { formKey, useDaily, useWrite } from "../../lib/daily";
 import { label } from "../../lib/calendar";
 import { Action, ui } from "../../ui";
@@ -35,11 +36,7 @@ export default function Goals() {
       {plan => <>
         <DateNav date={plan.date} today={plan.today} future change={value => setDay(value === plan.today ? undefined : value)}/>
         <GoalList goals={plan.goals} edit={goal => setDraft({ goal, date: plan.date })}/>
-        <View style={[ui.panel, s.highlight]}>
-          <Text style={s.kicker}>All plans</Text>
-          <Text style={s.number}>{plan.completed} of {plan.total} complete</Text>
-          <Meter value={plan.completed} target={plan.total}/>
-        </View>
+        <ProgressSummary label="All plans" caption="completed" value={plan.completed} total={plan.total}/>
       </>}
     </Page>
     {draft && <Editor {...draft} close={() => setDraft(undefined)}/>}

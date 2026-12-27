@@ -1,8 +1,9 @@
+import { ProgressSummary } from "../../components/progress";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import type { Attempt, Problem } from "../../../../shared/daily";
 import { attemptOutcomes, difficulties, matchesProblem, platforms, problemStatuses } from "../../../../shared/options";
-import { Choices, Field, LinkButton, Meter, Page, Sheet, s } from "../../components/daily";
+import { Choices, Field, LinkButton, Page, Sheet, s } from "../../components/daily";
 import { formKey, useDaily, useWrite } from "../../lib/daily";
 import { label } from "../../lib/calendar";
 import { Action, colors, ui } from "../../ui";
@@ -49,7 +50,9 @@ function Editor({ draft, close }: { draft: Draft; close: () => void }) {
 
 function Status({ problem }: { problem: Problem }) {
   const color = problem.status === "Solved" ? colors.success : problem.revisit ? "#FFBF80" : colors.quiet;
-  return <Text style={[s.meta, { color }]}>{problem.status}</Text>;
+  return <View style={{ borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5, backgroundColor: color + "1F" }}>
+    <Text style={[s.meta, { color, fontWeight: "600" }]}>{problem.status}</Text>
+  </View>;
 }
 
 function Details({ problem, edit, close }: {
@@ -61,7 +64,13 @@ function Details({ problem, edit, close }: {
       <View style={s.split}><Text style={s.kicker}>{problem.platform}</Text><Status problem={problem}/></View>
       <Text style={s.heading}>{problem.title}</Text>
       <Text style={ui.caption}>{[problem.difficulty, ...problem.topics].join(" · ")}</Text>
-      {problem.url && <Text selectable style={s.meta}>{problem.url}</Text>}
+      {problem.url?.startsWith("https://") && <LinkButton title={"Open on " + problem.platform + " ↗"} onPress={() => Linking.openURL(problem.url!)}/>}
+      <View style={[s.row, s.hair]}>
+        <View style={s.flex}><Text style={s.meta}>Total practice</Text>
+          <Text style={s.heading}>{problem.attempts.reduce((sum, attempt) => sum + attempt.timeMinutes, 0)} min</Text></View>
+        <View style={s.flex}><Text style={s.meta}>Last attempt</Text>
+          <Text style={ui.label}>{problem.attempts.length ? label(problem.attempts[0].date) : "None"}</Text></View>
+      </View>
       <LinkButton title={problem.revisit ? "Clear revisit flag" : "Mark for revisit"} disabled={write.busy}
         onPress={() => write.save({ op: "revisit", id: problem.id, revisit: !problem.revisit })}/>
       {write.error && <Text accessibilityRole="alert" style={ui.error}>{write.error}</Text>}
@@ -95,11 +104,7 @@ export default function Dsa() {
   return <>
     <Page title="DSA" query={query} action={<LinkButton title="+ Problem" onPress={() => data && setDraft({ date: data.today })}/>}>
       {snapshot => <>
-        <View style={[ui.panel, s.highlight]}>
-          <Text style={s.kicker}>Distinct problems</Text>
-          <Text style={s.number}>{snapshot.solved} of {snapshot.problems.length} solved</Text>
-          <Meter value={snapshot.solved} target={snapshot.problems.length} color={colors.success}/>
-        </View>
+        <ProgressSummary label="Problem progress" caption="solved" value={snapshot.solved} total={snapshot.problems.length}/>
         {snapshot.problems.length === 0 ? <Text style={ui.caption}>Add a problem with your first attempt. You can keep practicing it here.</Text> : <>
           <Field title="Search problems" value={search} onChangeText={setSearch} placeholder="Title or topic" autoCorrect={false}/>
           <View style={s.split}>
@@ -107,6 +112,10 @@ export default function Dsa() {
             <LinkButton title={filters ? "Hide filters" : "Filters · " + [status, difficulty, platform].filter(f => f !== "All").length}
               onPress={() => toggle(!filters)}/>
           </View>
+          {[status, difficulty, platform].some(value => value !== "All") && <View style={s.split}>
+            <Text style={[s.meta, s.flex]}>{[status, difficulty, platform].filter(value => value !== "All").join("  ·  ")}</Text>
+            <LinkButton title="Reset" onPress={() => { setDifficulty("All"); setStatus("All"); setPlatform("All"); }}/>
+          </View>}
           {filters && <View style={ui.panel}>
             <Choices title="Status" values={["All", ...problemStatuses]} selected={status} pick={setStatus}/>
             <Choices title="Difficulty" values={["All", ...difficulties]} selected={difficulty} pick={setDifficulty}/>
@@ -119,7 +128,8 @@ export default function Dsa() {
               <Text style={[s.body, s.flex]}>{problem.title}</Text>
               <Status problem={problem}/>
             </View>
-            <Text style={s.meta}>{problem.platform} · {problem.difficulty} · {problem.attempts.length} attempts</Text>
+            <Text style={s.meta}>{problem.platform} · {problem.difficulty} · {problem.attempts.length} {problem.attempts.length === 1 ? "attempt" : "attempts"}</Text>
+            {problem.topics.length > 0 && <Text style={[s.meta, { color: "#BBB1FA" }]} numberOfLines={1}>{problem.topics.slice(0, 4).join("   /   ")}</Text>}
           </Pressable>)}
           {visible.length > limit && <LinkButton title="Show more" onPress={() => setLimit(limit + 30)}/>}
         </>}

@@ -1,3 +1,4 @@
+import { GitHubOverview } from "@/features/github/components/overview";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,6 +52,7 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
   return (
     <div className="space-y-6">
       <OverviewStats stats={data.stats} />
+      <GitHubOverview userId={userId} today={today}/>
 
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="xl:col-span-2">

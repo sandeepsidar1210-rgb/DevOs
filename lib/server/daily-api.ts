@@ -9,7 +9,7 @@ const headers = { "Cache-Control": "private, no-store" };
 const fail = (status: number, code: string, message?: string) =>
   Response.json({ error: { code, message } }, { status, headers });
 
-async function authenticated(request: Request, run: (userId: string) => Promise<Response>) {
+export async function authenticated(request: Request, run: (userId: string) => Promise<Response>) {
   // Let Next interrupt prerendering before entering application error handling.
   const requestHeaders = request.headers;
   try {
@@ -32,7 +32,7 @@ export function readDaily(request: Request, load: (userId: string, date?: string
   });
 }
 
-export function writeDaily<T>(request: Request, schema: z.ZodType<T>, save: (userId: string, input: T) => Promise<ActionResult>) {
+export function writeDaily<T>(request: Request, schema: z.ZodType<T>, save: (userId: string, input: T) => Promise<ActionResult & { status?: number }>) {
   return authenticated(request, async userId => {
     // Native sends an explicit non-simple header. No CORS opt-in. Browser
     // requests must also come from the configured first-party origin.
@@ -65,6 +65,7 @@ export function writeDaily<T>(request: Request, schema: z.ZodType<T>, save: (use
     if (!input.success) return fail(422, "INVALID_INPUT", "Check your fields and use a valid calendar date.");
     const result = await save(userId, input.data);
     if (result.ok) return Response.json({ ok: true }, { headers });
+    if (result.status) return fail(result.status, "SERVICE_ERROR", result.message);
     if (result === notFound) return fail(404, "NOT_FOUND", result.message);
     if (result === saveFailed) return fail(500, "INTERNAL", result.message);
     if (result === staleEdit || result === duplicate || result === writeConflict)

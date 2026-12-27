@@ -1,5 +1,8 @@
 /** GitHub sync against the TEST database. GitHub's HTTP API and the stored token are faked. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET, POST } from "@/app/api/v1/github/route";
+import { GET as recent } from "@/app/api/v1/github/recent/route";
+import { githubSnapshot } from "@/shared/github";
 import { getDb } from "@/lib/server/db";
 import { createTestUser, deleteTestUsers, resolveTestDatabaseUrl, useTestDatabase } from "@/lib/testing/test-database";
 import { forgetGitHubDataAction, linkRepositoryAction, syncGitHubAction } from "./actions";
@@ -8,8 +11,8 @@ import { getGitHubData, getRepositoryOptions } from "./data/queries";
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 const session = vi.hoisted(() => ({ userId: "" }));
-vi.mock("@/lib/server/current-user", () => ({ getCurrentUserId: async () => session.userId, getCurrentUser: async () => null }));
-vi.mock("@/lib/server/auth", () => ({ getAuth: () => ({ api: { getAccessToken: async () => ({ accessToken: "fake-token" }) } }) }));
+vi.mock("@/lib/server/current-user", () => ({ resolveSessionUser: async () => session.userId ? { id: session.userId } : null, getCurrentUserId: async () => session.userId, getCurrentUser: async () => null }));
+vi.mock("@/lib/server/auth", () => ({ isGitHubEnabled: () => true, getAuth: () => ({ api: { getAccessToken: async () => ({ accessToken: "fake-token" }) } }) }));
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const testUrl = resolveTestDatabaseUrl();
@@ -104,6 +107,47 @@ describe.skipIf(!testUrl)("GitHub sync (integration, test database)", () => {
     }
     const after = await getGitHubData(alice, String(github.databaseId));
     expect({ ...after, lastSyncedAt: null }).toEqual({ ...before, lastSyncedAt: null });
+  });
+
+  it("serves the same synced repositories to web and mobile, scoped to the current account", async () => {
+    const request = (op?: string) => new Request("http://localhost:3000/api/v1/github", {
+      method: op ? "POST" : "GET", headers: { "x-devos-client": "native", "content-type": "application/json" },
+      body: op ? JSON.stringify({ op }) : undefined,
+    });
+    const read = async () => githubSnapshot.parse(await (await GET(request())).json());
+    as("");
+    expect((await GET(request())).status).toBe(401);
+    expect((await POST(request("sync"))).status).toBe(401);
+    expect((await recent(request())).status).toBe(401);
+    as(bob);
+    expect((await read()).data).toBeNull();
+    expect((await POST(request("sync"))).status).toBe(409);
+    expect((await recent(request())).status).toBe(409);
+    as(alice);
+    await clearCooldown();
+    expect((await POST(request("sync"))).status).toBe(200);
+    const web = await getGitHubData(alice, String(github.databaseId));
+    const api = await read();
+    expect(api.data?.repositories.map(r => r.id)).toEqual(web?.repositories.map(r => r.id));
+    expect(api.data?.months.at(-1)?.commits).toBe(7);
+    expect(JSON.stringify(api)).not.toContain("fake-token");
+    expect((await POST(request("sync"))).status).toBe(429);
+    expect((await POST(request("forget"))).ok).toBe(false);
+    expect((await POST(new Request(request("sync"), { headers: { origin: "https://untrusted.example" } }))).status).toBe(403);
+    const foreign = new Request("http://localhost:3000/?repositoryId=other");
+    expect((await recent(foreign)).status).toBe(404);
+    await clearCooldown();
+    github.status = 401;
+    expect((await POST(request("sync"))).status).toBe(403);
+    expect((await recent(request())).status).toBe(403);
+    expect((await read()).data?.repositories).toEqual(api.data?.repositories);
+    github.status = 200;
+    await clearCooldown();
+    github.repos = [repo("1", 27)];
+    expect(await syncGitHubAction()).toEqual({ ok: true });
+    expect((await read()).data?.stars).toBe(27);
+    as(bob);
+    expect((await read()).data).toBeNull();
   });
 
   it("projects only link the user's own repositories", async () => {

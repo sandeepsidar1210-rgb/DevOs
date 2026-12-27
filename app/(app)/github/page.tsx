@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Activity, BookMarked, Check, Eye, Flame, GitBranch, ShieldCheck, Star, Trophy, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Activity, BookMarked, Check, Eye, Flame, GitBranch, ShieldCheck, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,14 +11,13 @@ import { ProgressBar } from "@/components/shared/progress-bar";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
 import { getModule } from "@/config/modules";
-import { bestStreak, currentStreak } from "@/features/dashboard/lib/metrics";
+import { Explorer, RecentWork } from "@/features/github/components/explorer";
+import { presentGitHub } from "@/features/github/data/dashboard";
 import { ContributionHeatmap } from "@/features/github/components/contribution-heatmap";
 import { SyncButton } from "@/features/github/components/sync-button";
 import { TrendChart } from "@/features/github/components/trend-chart";
 import { getGitHubData, getGitHubLink } from "@/features/github/data/queries";
-import { isStale, languageShares } from "@/features/github/lib/github";
-import { addDays } from "@/lib/dates";
-import { formatRelativeDay } from "@/lib/format";
+import { isStale } from "@/features/github/lib/github";
 import { getCurrentUserId } from "@/lib/server/current-user";
 import { getUserToday } from "@/lib/server/preferences";
 
@@ -61,10 +59,7 @@ async function GitHubContent() {
     );
   }
 
-  const active = new Set(data.days.filter((d) => d.count > 0).map((d) => d.date));
-  const pastYear = data.days.filter((d) => d.date > addDays(today, -365)).reduce((sum, d) => sum + d.count, 0);
-  const languages = languageShares(data.repositories);
-  const stars = data.repositories.reduce((sum, r) => sum + r.stars, 0);
+  const { year: pastYear, languages, stars, streak, best, repositories } = presentGitHub(data, today);
   const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
   return (
@@ -83,8 +78,8 @@ async function GitHubContent() {
 
       <section aria-label="GitHub summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard label="Contributions" value={String(pastYear)} change="Past year" icon={Activity} />
-        <StatCard label="Current streak" value={days(currentStreak(active, today))} change="Days with contributions" icon={Flame} />
-        <StatCard label="Best streak" value={days(bestStreak(active))} change="Since first sync" icon={Trophy} />
+        <StatCard label="Current streak" value={days(streak)} change="Days with contributions" icon={Flame} />
+        <StatCard label="Best streak" value={days(best)} change="Since first sync" icon={Trophy} />
         <StatCard label="Public repositories" value={String(data.repositories.length)} change={`${stars} ${stars === 1 ? "star" : "stars"}`} icon={BookMarked} />
       </section>
 
@@ -119,28 +114,11 @@ async function GitHubContent() {
         {data.repositories.length === 0 ? (
           <EmptyState icon={BookMarked} title="No public repositories" className="py-5" />
         ) : (
-          <ul className="max-h-[28rem] divide-y overflow-y-auto">
-            {data.repositories.map((r) => (
-              <li key={r.id} className="flex items-center gap-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-sm font-medium hover:underline">
-                    {r.name}
-                  </a>
-                  {r.description && <p className="truncate text-xs text-muted-foreground">{r.description}</p>}
-                </div>
-                {r.isFork && <Badge variant="outline">Fork</Badge>}
-                {r.isArchived && <Badge variant="outline">Archived</Badge>}
-                {r.primaryLanguage && <span className="hidden text-xs text-muted-foreground sm:inline">{r.primaryLanguage}</span>}
-                {r.stars > 0 && (
-                  <span className="flex items-center gap-1 font-mono text-xs text-subtle-foreground">
-                    <Star className="size-3" aria-label="Stars" /> {r.stars}
-                  </span>
-                )}
-                {r.pushedAt && <span className="w-16 shrink-0 text-right text-xs text-subtle-foreground">{formatRelativeDay(r.pushedAt.toISOString(), today)}</span>}
-              </li>
-            ))}
-          </ul>
+          <Explorer repos={repositories} timeZone={timeZone} key={status}/>
         )}
+      </SectionCard>
+      <SectionCard title="Recent GitHub activity" description="Your public pull requests and issues, plus default branch commits from recently pushed repositories.">
+        <RecentWork key={lastSynced?.toISOString()} timeZone={timeZone}/>
       </SectionCard>
     </div>
   );

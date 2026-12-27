@@ -50,9 +50,12 @@ function fakeGitHubFetch(input: RequestInfo | URL): Promise<Response> {
 
 type MemoryDb = Record<"user" | "session" | "account" | "verification", Record<string, unknown>[]>;
 
+import { mobileAuth } from "./mobile";
+
 function createTestAuth() {
   const db: MemoryDb = { user: [], session: [], account: [], verification: [] };
   const auth = betterAuth({
+    ...mobileAuth,
     baseURL: BASE,
     secret: "integration-test-secret-0123456789abcdef",
     database: memoryAdapter(db),
@@ -146,7 +149,7 @@ class Browser {
 
 const userByEmail = (db: MemoryDb, email: string) => db.user.find((u) => u.email === email) as { id: string } | undefined;
 const accountsOf = (db: MemoryDb, userId: string) => db.account.filter((a) => a.userId === userId) as { id: string; providerId: string; accessToken?: string }[];
-const githubAccounts = (db: MemoryDb) => db.account.filter((a) => a.providerId === "github") as { userId: string; accountId: string; accessToken?: string }[];
+const githubAccounts = (db: MemoryDb) => db.account.filter((a) => a.providerId === "github") as { id: string; userId: string; accountId: string; accessToken?: string }[];
 
 // ── Tests ────────────────────────────────────────────────────────────────
 
@@ -179,6 +182,34 @@ describe("GitHub account linking (real Better Auth, fake GitHub)", () => {
     expect(userByEmail(db, "alice@devos.test")!.id).toBe(alice.id);
     expect(accountsOf(db, alice.id).map((a) => a.providerId).sort()).toEqual(["credential", "github"]);
     expect(githubAccounts(db)[0].accountId).toBe("1001");
+  });
+
+  it("links an Expo session through the browser proxy while keeping provider tokens server-only", async () => {
+    const phone = new Browser(auth);
+    await phone.signUp("alice@devos.test");
+    const callbackURL = "com.devos.mobile:///github";
+    const start = await phone.request("POST", "/api/auth/link-social", {
+      provider: "github", callbackURL, errorCallbackURL: callbackURL,
+    });
+    expect(start.status).toBe(200);
+    const authUrl = new URL((await start.json()).url);
+    expect(authUrl.searchParams.get("scope")?.split(/[ ,]+/).sort()).toEqual(["read:user", "user:email"]);
+    const browser = new Browser(auth);
+    const proxy = await browser.request("GET", "/api/auth/expo-authorization-proxy?authorizationURL=" + encodeURIComponent(authUrl.href));
+    expect(proxy.status).toBe(302);
+    const landing = await browser.request("GET", "/api/auth/callback/github?code=fake-code&state=" + encodeURIComponent(authUrl.searchParams.get("state")!));
+    expect(landing.headers.get("location")).toContain(callbackURL);
+    expect(landing.headers.get("location")).not.toContain("gho_plaintext");
+    const account = githubAccounts(db)[0];
+    expect(account.userId).toBe(await phone.sessionUserId());
+    for (const path of ["get-access-token", "refresh-token"]) {
+      const result = await phone.request("POST", "/api/auth/" + path, { accountId: account.id });
+      expect(result.status).toBe(404);
+    }
+    const server = await auth.api.getAccessToken({ body: { accountId: account.id, userId: account.userId } });
+    expect(Boolean(server.accessToken)).toBe(true);
+    expect((await phone.request("POST", "/api/auth/unlink-account", { accountId: account.id })).ok).toBe(true);
+    expect(githubAccounts(db)).toHaveLength(0);
   });
 
   it("stores the GitHub access token encrypted, never in plain text", async () => {

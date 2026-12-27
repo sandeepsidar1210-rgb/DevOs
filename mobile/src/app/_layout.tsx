@@ -21,7 +21,7 @@ function Routes() {
     </> : <ActivityIndicator color={colors.accent}/>}
   </View>;
   return <Stack screenOptions={{ headerShown: false, contentStyle: ui.page }}>
-    <Stack.Protected guard={!!profile.data}><Stack.Screen name="(tabs)" /></Stack.Protected>
+    <Stack.Protected guard={!!profile.data}><Stack.Screen name="(tabs)" /><Stack.Screen name="github" /></Stack.Protected>
     <Stack.Protected guard={!profile.data}><Stack.Screen name="sign-in" /></Stack.Protected>
   </Stack>;
 }

@@ -28,10 +28,10 @@ export function totals(days: Day[]) {
 }
 
 // Columns run Monday through Sunday. Empty cells are outside the returned period.
-export function weeks(days: Day[]) {
+export function weeks<T extends { date: string }>(days: T[]) {
   if (!days.length) return [];
   const pad = (new Date(days[0].date + "T00:00:00Z").getUTCDay() + 6) % 7;
-  const cells: (Day | null)[] = [...Array(pad).fill(null), ...days];
+  const cells: (T | null)[] = [...Array(pad).fill(null), ...days];
   while (cells.length % 7) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
 }

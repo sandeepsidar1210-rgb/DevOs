@@ -39,8 +39,14 @@ function Heatmap({ days }: { days: Daily["activity"]["days"] }) {
   const active = days.filter(d => d.minutes > 0).length;
   return <View style={ui.panel}>
     <View style={s.split}><Text style={s.heading}>Consistency</Text><Text style={s.meta}>13 weeks</Text></View>
-    <Text style={s.body}>{active} active {active === 1 ? "day" : "days"} since {label(days[0].date)}</Text>
-    <View style={{ flexDirection: "row", gap: 5 }} accessible accessibilityLabel={active + " active days in the last 13 weeks"}>
+    <View style={s.row}>
+      <Text style={s.number}>{active} / {days.length}</Text>
+      <Text style={[s.meta, s.flex]}>active {active === 1 ? "day" : "days"} since {label(days[0].date)}</Text>
+    </View>
+    <View style={{ flexDirection: "row", gap: 4 }} accessible accessibilityLabel={active + " active days in the last 13 weeks"}>
+      <View style={{ justifyContent: "space-between" }}>
+        {["M", "W", "F", "S"].map(day => <Text style={[s.meta, { fontSize: 11 }]} key={day}>{day}</Text>)}
+      </View>
       {weeks(days).map((column, i) => <View key={i} style={[s.flex, { gap: 5 }]}>
         {column.map((day, j) => {
           const m = day?.minutes ?? 0;
@@ -71,7 +77,7 @@ export default function Activity() {
         return <>
           <DateNav date={data.date} today={data.today} change={change}/>
           <View style={[ui.panel, s.highlight]}>
-            <Text style={s.kicker}>Coding time</Text>
+            <Text style={s.kicker}>Coding time  /  {label(data.date, "day")}</Text>
             <Text style={ui.title}>{duration(daily)}</Text>
             <View style={s.row}>
               <View style={s.flex}><Text style={s.meta}>Last 7 days</Text><Text style={s.heading}>{duration(weekly)}</Text></View>
@@ -81,13 +87,14 @@ export default function Activity() {
           </View>
           <Heatmap days={data.days}/>
           <View style={ui.panel}>
-            <Text style={s.heading}>Last 7 days</Text>
+            <Text style={s.heading}>Session history</Text>
+            <Text style={s.meta}>{label(shift(data.date, -6))} – {label(data.date)}</Text>
             {data.entries.length === 0 && <Text style={ui.caption}>No sessions this week. Log coding time or look back a week.</Text>}
             {data.entries.map(entry => <EntryRow key={entry.id} entry={entry}
               edit={() => setDraft({ entry, date: entry.date, projects: data.projects })}/>)}
             <View style={s.split}>
               <LinkButton title="← Earlier" disabled={data.date < "2000-01-08"} onPress={() => change(shift(data.date, -7))}/>
-              <Text style={[s.meta, { color: colors.success }]}>{data.entries.length} logs</Text>
+              <Text style={[s.meta, { color: colors.success }]}>{data.entries.length} {data.entries.length === 1 ? "log" : "logs"}</Text>
               <LinkButton title="Later →" disabled={data.date >= data.today} onPress={() => change(shift(data.date, 7))}/>
             </View>
           </View>

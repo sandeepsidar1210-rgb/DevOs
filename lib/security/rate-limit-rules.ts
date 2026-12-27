@@ -15,6 +15,7 @@ export const RATE_RULES = {
   /** Chat messages and weekly insights together: each one costs a Claude call. */
   mentor: { max: 6, windowSeconds: 60 },
   /** Manual or automatic GitHub syncs: each one is several GitHub API calls. */
+  githubRead: { max: 40, windowSeconds: 60 },
   githubSync: { max: 10, windowSeconds: 60 * 60 },
   /** The one-time localStorage import: large writes. */
   browserImport: { max: 5, windowSeconds: 60 * 60 },

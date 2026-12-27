@@ -104,6 +104,7 @@ function createAuth(db: PrismaClient) {
     },
 
     // Lets Better Auth set cookies when its API is called from Server Actions / Server Components.
+    disabledPaths: mobileAuth.disabledPaths,
     trustedOrigins: mobileAuth.trustedOrigins,
     plugins: [...mobileAuth.plugins, nextCookies()],
   });
