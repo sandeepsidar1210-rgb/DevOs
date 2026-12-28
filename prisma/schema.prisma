@@ -37,6 +37,9 @@ model User {
   skills       Skill[]
   dsaProblems  DsaUserProblem[]
   dsaAttempts  DsaAttempt[]
+  dsaProfiles DsaProfile[]
+  dsaSyncs DsaSync[]
+  dsaSubmissions DsaSubmission[]
   applications Application[]
   prepItems    PrepItem[]
   goals        Goal[]
@@ -319,6 +322,11 @@ model DsaUserProblem {
   /// Optional link on the platform's own domain (M5b decision D).
   url        String?
   revisit    Boolean    @default(false)
+  notes      String     @default("")
+  learning   String     @default("Learning")
+  imported   Boolean    @default(false)
+  sourcePlatform Platform?
+  externalProblemId String?
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
@@ -328,6 +336,7 @@ model DsaUserProblem {
   evidence SkillEvidence[]
 
   @@unique([userId, problemId])
+  @@unique([userId, sourcePlatform, externalProblemId])
   /// Target of the attempts' composite foreign key (an attempt can only belong to its own user's problem).
   @@unique([id, userId])
   @@index([problemId])
@@ -344,6 +353,8 @@ model DsaAttempt {
   outcome       AttemptOutcome @default(SOLVED)
   solvedAt      DateTime       @db.Date
   timeMinutes   Int
+  submissionId  String?
+  submission DsaSubmission? @relation(fields: [submissionId, userId], references: [id, userId], onDelete: NoAction)
   createdAt     DateTime       @default(now())
 
   /// Deprecated since M5b: details live on DsaUserProblem. Kept with their data, no longer read or written.
@@ -361,8 +372,55 @@ model DsaAttempt {
   userProblem DsaUserProblem @relation(fields: [userProblemId, userId], references: [id, userId], onDelete: Cascade)
 
   @@index([userId, solvedAt])
+  @@unique([submissionId, userId])
   @@index([userProblemId])
   @@map("dsa_attempts")
+}
+
+/// A declared username and optional owned repository. No provider credentials.
+model DsaProfile {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform Platform
+  username String
+  repositoryId String?
+  lastSuccess DateTime?
+  lastRemote DateTime?
+  @@unique([userId, platform])
+  @@map("dsa_profiles")
+}
+
+model DsaSync {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform Platform
+  createdAt DateTime @default(now())
+  success Boolean
+  message String
+  @@index([userId, platform, createdAt])
+  @@map("dsa_syncs")
+}
+
+/// Retained after an attempt is deleted so replay cannot recreate it.
+model DsaSubmission {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform Platform
+  externalId String
+  externalProblemId String
+  slug String
+  submittedAt DateTime
+  accepted Boolean
+  language String?
+  origin String
+  minutesKnown Boolean
+  attempt DsaAttempt?
+  @@unique([id, userId])
+  @@unique([userId, platform, externalId])
+  @@map("dsa_submissions")
 }
 
 // ─────────────────────────── Internship prep ─────────────────────────

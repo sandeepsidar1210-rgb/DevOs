@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { journal, metrics, submission, tracking } from "./practice";
 import { ACTIVITY_CATEGORIES, GOAL_CATEGORIES, difficulties, platforms, attemptOutcomes, problemStatuses } from "./options";
 
 const day = z.iso.date();
@@ -45,6 +46,12 @@ export const writes = {
 const minuteDay = z.object({ date: day, minutes: z.number() });
 const calendar = { today: day, timeZone: z.string() };
 export const reads = {
+  practice: z.object({
+    ...calendar, solved: z.number(), tracking, metrics,
+    problems: z.array(problem.extend({ ...journal.shape, imported: z.boolean(), externalProblemId: z.string().nullable(),
+      attempts: z.array(attempt.extend({ id, submission: submission.nullable() })),
+    })),
+  }),
   today: z.object({
     ...calendar, goals: z.array(goal), week: z.array(minuteDay), recent: z.array(entry),
     solved: z.number(), solvedThisWeek: z.number(), targetCodingMinutes: z.number(), targetDsaProblems: z.number(),
@@ -60,5 +67,5 @@ export type Daily = { [K in keyof typeof reads]: z.infer<(typeof reads)[K]> };
 export type Changes = { [K in keyof typeof writes]: z.infer<(typeof writes)[K]> };
 export type Goal = z.infer<typeof goal>;
 export type TimeEntry = z.infer<typeof entry>;
-export type Problem = z.infer<typeof problem>;
+export type Problem = Daily["practice"]["problems"][number];
 export type Attempt = Problem["attempts"][number];

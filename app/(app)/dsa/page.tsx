@@ -8,11 +8,11 @@ import { getModule } from "@/config/modules";
 import { DifficultySplit } from "@/features/dsa/components/difficulty-split";
 import { ProblemLog } from "@/features/dsa/components/problem-log";
 import { TopicCoverage } from "@/features/dsa/components/topic-coverage";
-import { getUserProblems } from "@/features/dsa/data/queries";
-import { averageSolveTime, countByDifficulty, solvedInLastDays, solvedProblems, topicCoverage } from "@/features/dsa/lib/problems";
+import { practiceView } from "@/features/dsa/data/practice";
+import { Practice } from "@/features/dsa/components/practice";
+import { averageSolveTime, isSolvedOutcome } from "@/features/dsa/lib/problems";
 import { formatMinutes } from "@/lib/format";
 import { getCurrentUserId } from "@/lib/server/current-user";
-import { getUserToday } from "@/lib/server/preferences";
 
 const appModule = getModule("dsa");
 
@@ -31,27 +31,28 @@ export default function DsaPage() {
 
 async function DsaContent() {
   const userId = await getCurrentUserId();
-  const [problems, { today }] = await Promise.all([getUserProblems(userId), getUserToday(userId)]);
-  const solved = solvedProblems(problems).length;
-  const thisWeek = solvedInLastDays(problems, today, 7);
-  const toRevisit = problems.filter((p) => p.revisit).length;
+  const { problems, today, timeZone, tracking, metrics, solved } = await practiceView(userId);
+  const timed = problems.some((p) =>
+    p.attempts.some((a) => isSolvedOutcome(a.outcome) && a.submission?.minutesKnown !== false),
+  );
 
   return (
     <div className="space-y-6">
       <section aria-label="DSA summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard label="Problems solved" value={String(solved)} change={problems.length > solved ? `${problems.length - solved} unsolved` : undefined} icon={CheckCircle2} />
-        <StatCard label="This week" value={String(thisWeek)} change="Last 7 days" icon={TrendingUp} />
-        <StatCard label="Avg. time" value={formatMinutes(averageSolveTime(problems))} change="Per solved attempt" icon={Clock} />
-        <StatCard label="To revisit" value={String(toRevisit)} change="Marked for practice" icon={RotateCcw} />
+        <StatCard label="This week" value={String(metrics.weekly)} change="Last 7 days" icon={TrendingUp} />
+        <StatCard label="Avg. time" value={timed ? formatMinutes(averageSolveTime(problems)) : "—"} change="Timed solves only" icon={Clock} />
+        <StatCard label="To revisit" value={String(metrics.revisits)} change="Marked for practice" icon={RotateCcw} />
       </section>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <DifficultySplit counts={countByDifficulty(problems)} />
+        <DifficultySplit counts={metrics.difficulty} />
         <div className="xl:col-span-2">
-          <TopicCoverage topics={topicCoverage(problems)} />
+          <TopicCoverage topics={metrics.topics} />
         </div>
       </div>
 
+      <Practice state={tracking} stats={metrics} timeZone={timeZone}/>
       <ProblemLog problems={problems} today={today} />
     </div>
   );

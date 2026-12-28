@@ -125,6 +125,8 @@ export async function updateProblem(userId: string, id: unknown, raw: unknown): 
   const result = await runSerializable("updateProblem", async (tx) => {
     let problemId: string | undefined;
     if (moveTo) {
+      if (await tx.dsaUserProblem.findFirst({ where: { id, userId, externalProblemId: {not: null} }, select: { id: true } }))
+        throw new Refuse({ok:false, fieldErrors:{ url:"This problem has linked submissions. Keep its original LeetCode URL." }});
       problemId = await catalogId(tx, { platform: existing.problem.platform, slug: moveTo, title, difficulty: details.difficulty, topics });
       const clash = await tx.dsaUserProblem.findFirst({ where: { userId, problemId, NOT: { id } }, select: { title: true } });
       if (clash) throw new Refuse({ ok: false, fieldErrors: { url: `That link is a problem you already track: “${clash.title}”.` } });
@@ -202,7 +204,7 @@ export async function updateAttempt(userId: string, id: unknown, raw: unknown, b
   if (!(await isLoggableForUser(userId, input.date))) return futureDate;
 
   const result = await runSerializable("updateAttempt", async (tx) => {
-    const existing = await tx.dsaAttempt.findFirst({ where: { id, userId }, select: { id: true } });
+    const existing = await tx.dsaAttempt.findFirst({ where: { id, userId }, select: { id: true, submissionId:true } });
     if (!existing) throw new Refuse(notFound);
     await assertAttemptRoom(tx, userId, input.date, id);
     const { count } = await tx.dsaAttempt.updateMany({
@@ -211,6 +213,8 @@ export async function updateAttempt(userId: string, id: unknown, raw: unknown, b
       }) },
       data: { outcome: attemptOutcomeMap.toDb(input.outcome), solvedAt: fromDateKey(input.date), timeMinutes: input.timeMinutes },
     });
+    if (count && existing.submissionId && input.timeMinutes > 0)
+      await tx.dsaSubmission.updateMany({where:{id:existing.submissionId,userId},data:{minutesKnown:true}});
     if (!count) throw new Refuse(before ? staleEdit : notFound);
   });
   return result;

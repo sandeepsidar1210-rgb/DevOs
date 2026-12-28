@@ -9,6 +9,9 @@ import { reads } from "@/shared/daily";
 import * as goals from "./goals/route";
 import * as activity from "./activity/route";
 import * as dsa from "./dsa/route";
+import * as practice from "./practice/route";
+import { savePractice } from "@/features/dsa/practice-actions";
+import { practiceView } from "@/features/dsa/data/practice";
 import * as today from "./today/route";
 import { getGoalPlan } from "@/features/goals/data/queries";
 import { getUserProblems } from "@/features/dsa/data/queries";
@@ -64,7 +67,13 @@ describe.skipIf(!url)("web and native daily data share one account", () => {
     alice = await account("alice");
     bob = await account("bob");
     uid = (await auth.api.getSession({ headers: new Headers({ cookie: alice }) }))!.user.id;
-    await getDb().userSettings.create({ data: { userId: uid, timeZone: zone, targetDsaProblems: 9 } });
+    // Ownership checks need a date valid for both users. At UTC+14, Alice's
+    // today can otherwise be in the future for a default-UTC second account.
+    const bobId = (await auth.api.getSession({ headers: new Headers({ cookie: bob }) }))!.user.id;
+    await getDb().userSettings.createMany({ data: [
+      { userId: uid, timeZone: zone, targetDsaProblems: 9 },
+      { userId: bobId, timeZone: zone },
+    ] });
   });
   afterAll(async () => {
     await deleteTestUsers(getDb(), scope);
@@ -74,13 +83,13 @@ describe.skipIf(!url)("web and native daily data share one account", () => {
   });
 
   it("rejects missing sessions, forged origins, spoofed owners and malformed dates", async () => {
-    for (const route of [today, goals, activity, dsa]) {
+    for (const route of [today, goals, activity, dsa, practice]) {
       const response = await get(route, "");
       expect(response.status).toBe(401);
       expect(await response.json()).toEqual({ error: { code: "UNAUTHENTICATED" } });
       expect(response.headers.get("cache-control")).toContain("no-store");
     }
-    for (const route of [activity, goals, dsa]) {
+    for (const route of [activity, goals, dsa, practice]) {
       expect((await post(route, {}, "")).status).toBe(401);
       expect((await post(route, {}, alice, { origin: "https://untrusted.example" })).status).toBe(403);
       expect((await post(route, {}, alice, { "x-devos-client": "" })).status).toBe(403);
@@ -159,5 +168,37 @@ describe.skipIf(!url)("web and native daily data share one account", () => {
     expect(snapshot.problems[0].attempts).toHaveLength(3);
     expect(snapshot.problems[0].attempts.find(a => a.id === id)?.timeMinutes).toBe(42);
     expect(reads.dsa.parse(await (await get(dsa, bob)).json()).problems).toEqual([]);
+  });
+
+  it("keeps personal imports and notes scoped across the authenticated API and web actions", async () => {
+    const username = "tester";
+    expect(await savePractice({ op: "connect", username, repositoryId: null })).toMatchObject({ ok: true });
+    const { tracking, solved } = reads.practice.parse(await (await get(practice)).json());
+    const profileId = tracking.profile!.id;
+    const file = {
+      version: 1, username,
+      submissions: [{
+        id: "1515", problemId: "27", slug: "itest-" + scope + "-arrays", title: "Remove Element",
+        difficulty: "Easy", topics: ["Array"], verdict: "Accepted", submittedAt: "2025-01-01T12:01:00Z",
+      }],
+    };
+    const payload = { op: "sync", profileId, resolution: "Review", file };
+    expect((await post(practice, payload, bob)).status).toBe(404);
+    const response = await post(practice, payload);
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: { ok: true } });
+    const web = await practiceView(uid);
+    expect(web.solved).toBe(solved + 1);
+    const imported = web.problems.find(p => p.externalProblemId === "27")!;
+    expect(imported.attempts[0].date).toBe("2025-01-02");
+    const journal = {
+      op: "journal", id: imported.id,
+      before: { notes: "", learning: "Learning" },
+      data: { notes: "Try two pointers", learning: "Practicing" },
+    };
+    expect((await savePractice(journal)).ok).toBe(true);
+    expect((await post(practice, journal, bob)).status).toBe(404);
+    const result = reads.practice.parse(await (await get(practice)).json());
+    expect(result.problems.find(p => p.id === imported.id)?.notes).toBe(journal.data.notes);
+    expect(reads.practice.parse(await (await get(practice, bob)).json()).tracking.profile).toBeNull();
   });
 });

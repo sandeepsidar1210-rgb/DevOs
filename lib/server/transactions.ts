@@ -37,10 +37,14 @@ export class Refuse extends Error {
  * Run `work` in a serializable transaction. Races are retried (up to 5 tries);
  * `Refuse` becomes its result; anything else is logged and reported generically.
  */
-export async function runSerializable(context: string, work: (tx: Prisma.TransactionClient) => Promise<void>): Promise<ActionResult> {
+export async function runSerializable(
+  context: string,
+  work: (tx: Prisma.TransactionClient) => Promise<void>,
+  timeout: number = OPTIONS.timeout,
+): Promise<ActionResult> {
   for (let attempt = 1; ; attempt++) {
     try {
-      await getDb().$transaction(work, OPTIONS);
+      await getDb().$transaction(work, { ...OPTIONS, timeout });
       return { ok: true };
     } catch (error) {
       if (error instanceof Refuse) return error.result;

@@ -51,5 +51,10 @@ export async function activityView(userId: string, selected?: string): Promise<D
 export async function dsaView(userId: string): Promise<Daily["dsa"]> {
   const [clock, problems] = await Promise.all([getUserToday(userId), getUserProblems(userId)]);
   return { ...clock, solved: solvedProblems(problems).length,
-    problems: problems.map(problem => ({ ...problem, status: problemStatus(problem) })) };
+    // Keep the strict M12/M13 wire shape for already-installed clients.
+    problems: problems.map(p => ({
+      id:p.id, title:p.title, slug:p.slug, difficulty:p.difficulty, platform:p.platform, topics:p.topics,
+      url:p.url, revisit:p.revisit, status:problemStatus(p),
+      attempts:p.attempts.map(({id,date,timeMinutes,outcome}) => ({ id,date,timeMinutes,outcome })),
+    })) };
 }

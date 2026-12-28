@@ -40,7 +40,7 @@ export default function Today() {
             <Meter value={done} target={day.goals.length} color={colors.success}/>
           </View>
           <View style={[ui.panel, s.flex, { padding: 15 }]}>
-            <Text style={s.kicker}>DSA · 7 days</Text>
+            <LinkButton title="DSA · 7 days →" onPress={() => router.navigate("/dsa")}/>
             <Text style={s.number}>{day.solvedThisWeek}{day.targetDsaProblems > 0 ? " / " + day.targetDsaProblems : ""}</Text>
             <Text style={s.meta}>{day.solved} solved overall</Text>
             {day.targetDsaProblems > 0 && <Meter value={day.solvedThisWeek} target={day.targetDsaProblems} color="#76B5FF"/>}

@@ -53,11 +53,11 @@ export interface ProblemSummary {
 
 export function problemSummary(problem: UserProblem): ProblemSummary {
   const last = latestAttempt(problem);
-  const solvedTimes = problem.attempts.filter((a) => isSolvedOutcome(a.outcome)).map((a) => a.timeMinutes);
+  const solvedTimes = problem.attempts.filter((a) => isSolvedOutcome(a.outcome) && a.submission?.minutesKnown !== false).map((a) => a.timeMinutes);
   return {
     attemptCount: problem.attempts.length,
     lastDate: last?.date ?? null,
-    lastMinutes: last?.timeMinutes ?? null,
+    lastMinutes: last?.submission?.minutesKnown === false ? null : last?.timeMinutes ?? null,
     bestMinutes: solvedTimes.length > 0 ? Math.min(...solvedTimes) : null,
   };
 }
@@ -87,7 +87,7 @@ export function solvedInLastDays(problems: UserProblem[], reference: string, day
 
 /** Average minutes over all solved attempts (0 when none). */
 export function averageSolveTime(problems: UserProblem[]): number {
-  const times = problems.flatMap((p) => p.attempts.filter((a) => isSolvedOutcome(a.outcome)).map((a) => a.timeMinutes));
+  const times = problems.flatMap((p) => p.attempts.filter((a) => isSolvedOutcome(a.outcome) && a.submission?.minutesKnown !== false).map((a) => a.timeMinutes));
   return times.length === 0 ? 0 : times.reduce((s, t) => s + t, 0) / times.length;
 }
 

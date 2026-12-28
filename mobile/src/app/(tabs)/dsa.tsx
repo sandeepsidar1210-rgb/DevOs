@@ -1,4 +1,6 @@
 import { ProgressSummary } from "../../components/progress";
+import { Insights, Notebook } from "../../components/practice";
+import { sourceName } from "../../../../shared/practice";
 import { useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import type { Attempt, Problem } from "../../../../shared/daily";
@@ -67,7 +69,7 @@ function Details({ problem, edit, close }: {
       {problem.url?.startsWith("https://") && <LinkButton title={"Open on " + problem.platform + " ↗"} onPress={() => Linking.openURL(problem.url!)}/>}
       <View style={[s.row, s.hair]}>
         <View style={s.flex}><Text style={s.meta}>Total practice</Text>
-          <Text style={s.heading}>{problem.attempts.reduce((sum, attempt) => sum + attempt.timeMinutes, 0)} min</Text></View>
+          <Text style={s.heading}>{problem.attempts.some(a=>a.submission?.minutesKnown!==false) ? problem.attempts.reduce((sum, attempt) => sum + attempt.timeMinutes, 0)+" min" : "—"}</Text></View>
         <View style={s.flex}><Text style={s.meta}>Last attempt</Text>
           <Text style={ui.label}>{problem.attempts.length ? label(problem.attempts[0].date) : "None"}</Text></View>
       </View>
@@ -76,11 +78,13 @@ function Details({ problem, edit, close }: {
       {write.error && <Text accessibilityRole="alert" style={ui.error}>{write.error}</Text>}
     </View>
     <Action title="Add attempt" onPress={() => edit()} busy={write.busy}/>
+    <Notebook key={problem.id} problem={problem}/>
     <Text style={s.heading}>Attempts · {problem.attempts.length}</Text>
     {problem.attempts.map(attempt => <View key={attempt.id} style={[s.row, s.hair]}>
       <View style={s.flex}>
         <Text style={s.body}>{attempt.outcome}</Text>
-        <Text style={s.meta}>{label(attempt.date)} · {attempt.timeMinutes} min</Text>
+        <Text style={s.meta}>{label(attempt.date)} · {attempt.submission?.minutesKnown===false?"No duration":attempt.timeMinutes+" min"}</Text>
+        {attempt.submission && <Text style={s.meta}>{sourceName(attempt.submission.origin)} · #{attempt.submission.externalId} · {attempt.submission.accepted?"Accepted":"Rejected"}</Text>}
       </View>
       <LinkButton title="Edit" hint={"Edit " + attempt.outcome + " on " + attempt.date}
         disabled={write.busy} onPress={() => edit(attempt)}/>
@@ -89,7 +93,7 @@ function Details({ problem, edit, close }: {
 }
 
 export default function Dsa() {
-  const query = useDaily("dsa");
+  const query = useDaily("practice");
   const [selected, select] = useState<string>();
   const [draft, setDraft] = useState<Draft>();
   const [search, setSearch] = useState("");
@@ -104,6 +108,7 @@ export default function Dsa() {
   return <>
     <Page title="DSA" query={query} action={<LinkButton title="+ Problem" onPress={() => data && setDraft({ date: data.today })}/>}>
       {snapshot => <>
+        <Insights data={snapshot.metrics} tracking={snapshot.tracking} timeZone={snapshot.timeZone}/>
         <ProgressSummary label="Problem progress" caption="solved" value={snapshot.solved} total={snapshot.problems.length}/>
         {snapshot.problems.length === 0 ? <Text style={ui.caption}>Add a problem with your first attempt. You can keep practicing it here.</Text> : <>
           <Field title="Search problems" value={search} onChangeText={setSearch} placeholder="Title or topic" autoCorrect={false}/>
@@ -129,6 +134,7 @@ export default function Dsa() {
               <Status problem={problem}/>
             </View>
             <Text style={s.meta}>{problem.platform} · {problem.difficulty} · {problem.attempts.length} {problem.attempts.length === 1 ? "attempt" : "attempts"}</Text>
+            <Text style={s.meta}>{problem.learning} · {problem.imported?"Imported":"Manual"}{problem.externalProblemId && " · #"+problem.externalProblemId}</Text>
             {problem.topics.length > 0 && <Text style={[s.meta, { color: "#BBB1FA" }]} numberOfLines={1}>{problem.topics.slice(0, 4).join("   /   ")}</Text>}
           </Pressable>)}
           {visible.length > limit && <LinkButton title="Show more" onPress={() => setLimit(limit + 30)}/>}

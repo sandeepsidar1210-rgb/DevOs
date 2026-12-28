@@ -20,6 +20,8 @@ import { deleteAttemptAction, deleteProblemAction, setRevisitAction } from "../a
 import { filterProblems, problemStatus, problemSummary } from "../lib/problems";
 import { platforms, type AttemptEntry, type AttemptOutcome, type Platform, type UserProblem, type UserProblemFilters } from "../types";
 import { AttemptDialog, LogProblemDialog, ProblemDetailsDialog } from "./dsa-dialogs";
+import { Journal } from "./practice";
+import { sourceName } from "@/shared/practice";
 import { DifficultyBadge } from "./difficulty-badge";
 
 const difficultyOptions = [
@@ -213,6 +215,7 @@ export function ProblemLog({ problems: serverProblems, today }: ProblemLogProps)
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="font-medium break-words">{p.title}</span>
+                                <span className="text-xs text-muted-foreground">{p.imported?"Imported":"Manual"}{p.externalProblemId && " · #"+p.externalProblemId} · {p.learning}</span>
                                 {status === "Revisit" && <RotateCcw className="size-3 shrink-0 text-warning" aria-label="Marked to revisit" />}
                                 {status === "Unsolved" && <span className="rounded bg-destructive/10 px-1.5 py-px text-[10px] font-medium text-destructive">Unsolved</span>}
                                 {p.url && (
@@ -271,6 +274,7 @@ export function ProblemLog({ problems: serverProblems, today }: ProblemLogProps)
                       {open && (
                         <TableRow className="bg-muted/20 hover:bg-muted/20">
                           <TableCell colSpan={6} className="px-5 py-2">
+                            <Journal problem={p}/>
                             <AttemptList
                               id={`attempts-${p.id}`}
                               problem={p}
@@ -349,8 +353,10 @@ function AttemptList({ id, problem, onEdit, onDelete, onAdd }: { id: string; pro
         {problem.attempts.map((a) => (
           <li key={a.id} className="flex items-center gap-3 px-3 py-1.5 text-xs">
             <span className="w-16 text-muted-foreground">{formatShortDate(a.date)}</span>
-            <span className={cn("flex-1 font-medium", outcomeClass[a.outcome])}>{a.outcome}</span>
-            <span className="font-mono text-muted-foreground tabular-nums">{formatMinutes(a.timeMinutes)}</span>
+            <span className={cn("flex-1 font-medium", outcomeClass[a.outcome])}>{a.outcome}
+              {a.submission && <span className="block text-muted-foreground">{sourceName(a.submission.origin)} · #{a.submission.externalId} · {a.submission.accepted?"Accepted":"Rejected"}</span>}
+            </span>
+            <span className="font-mono text-muted-foreground tabular-nums">{a.submission?.minutesKnown===false?"—":formatMinutes(a.timeMinutes)}</span>
             <Button variant="ghost" size="icon-xs" aria-label={`Edit attempt on ${formatShortDate(a.date)}`} onClick={() => onEdit(a)}>
               <Pencil />
             </Button>

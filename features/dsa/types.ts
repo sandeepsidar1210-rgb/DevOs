@@ -22,6 +22,7 @@ export type AttemptOutcome = (typeof attemptOutcomes)[number];
 export type ProblemDisplayStatus = (typeof problemStatuses)[number];
 
 export interface AttemptEntry {
+  submission?: import("zod").infer<typeof import("@/shared/practice").submission> | null;
   id: string;
   /** ISO date `YYYY-MM-DD`. */
   date: string;
@@ -31,6 +32,10 @@ export interface AttemptEntry {
 
 /** One problem in the user's log: their own details plus every attempt (newest first). */
 export interface UserProblem {
+  learning?: import("zod").infer<typeof import("@/shared/practice").journal>["learning"];
+  notes?: string;
+  imported?: boolean;
+  externalProblemId?: string | null;
   id: string;
   title: string;
   platform: Platform;
