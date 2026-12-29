@@ -9,6 +9,7 @@ import { DifficultySplit } from "@/features/dsa/components/difficulty-split";
 import { ProblemLog } from "@/features/dsa/components/problem-log";
 import { TopicCoverage } from "@/features/dsa/components/topic-coverage";
 import { practiceView } from "@/features/dsa/data/practice";
+import { retryDatabaseRead } from "@/lib/server/read-retry";
 import { Practice } from "@/features/dsa/components/practice";
 import { averageSolveTime, isSolvedOutcome } from "@/features/dsa/lib/problems";
 import { formatMinutes } from "@/lib/format";
@@ -31,7 +32,7 @@ export default function DsaPage() {
 
 async function DsaContent() {
   const userId = await getCurrentUserId();
-  const { problems, today, timeZone, tracking, metrics, solved } = await practiceView(userId);
+  const { problems, today, timeZone, tracking, metrics, solved } = await retryDatabaseRead(() => practiceView(userId));
   const timed = problems.some((p) =>
     p.attempts.some((a) => isSolvedOutcome(a.outcome) && a.submission?.minutesKnown !== false),
   );

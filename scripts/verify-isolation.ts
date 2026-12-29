@@ -22,6 +22,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { postgresOptions } from "../lib/postgres";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { PrismaClient } from "@/lib/generated/prisma/client";
@@ -39,7 +40,7 @@ const APP = "http://localhost:3000";
 const TEST_EMAIL = "isolation-test@devos.test";
 const TEST_PASSWORD = `Iso-${randomBytes(12).toString("base64url")}`; // random, never printed
 
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DIRECT_URL! }) });
+const db = new PrismaClient({ adapter: new PrismaPg(postgresOptions(process.env.DIRECT_URL!)) });
 const results: { check: string; pass: boolean; detail: string }[] = [];
 const record = (check: string, pass: boolean, detail: string) => {
   results.push({ check, pass, detail });

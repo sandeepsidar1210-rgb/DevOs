@@ -1,4 +1,5 @@
 import { defineConfig } from "prisma/config";
+import { prismaCliUrl } from "./lib/postgres";
 
 /**
  * Prisma CLI configuration (Prisma 7).
@@ -24,7 +25,7 @@ export default defineConfig({
   },
   datasource: {
     // Migrations need a direct (non-pooled) connection; the app uses the pooled DATABASE_URL.
-    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
-    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
+    url: prismaCliUrl(process.env.DIRECT_URL ?? process.env.DATABASE_URL),
+    shadowDatabaseUrl: prismaCliUrl(process.env.SHADOW_DATABASE_URL),
   },
 });

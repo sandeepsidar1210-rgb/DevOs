@@ -1,4 +1,5 @@
 import { defineConfig } from "prisma/config";
+import { endpointHost, prismaCliUrl } from "./lib/postgres";
 
 /**
  * Prisma CLI config for the TEST database (Neon branch `devos-test`).
@@ -20,12 +21,12 @@ for (const file of [".env.local", ".env"]) {
 
 const testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl) throw new Error("TEST_DATABASE_URL is not set. See docs/milestones/05-plan.md (decision 3).");
-if (testUrl === process.env.DATABASE_URL || testUrl === process.env.DIRECT_URL) {
+if ([process.env.DATABASE_URL, process.env.DIRECT_URL].some(url => url && endpointHost(url) === endpointHost(testUrl))) {
   throw new Error("TEST_DATABASE_URL must point to the test branch, not the real database.");
 }
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: { path: "prisma/migrations" },
-  datasource: { url: testUrl },
+  datasource: { url: prismaCliUrl(testUrl) },
 });

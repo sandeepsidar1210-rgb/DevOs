@@ -2,6 +2,7 @@ import "server-only";
 import { addDays, fromDateKey, startOfDayInZone, toDateKey, todayKey } from "@/lib/dates";
 import type { Preferences } from "@/lib/settings/preferences";
 import { getDb } from "@/lib/server/db";
+import { retryDatabaseRead } from "@/lib/server/read-retry";
 import { getDsaCounts } from "@/features/dsa/data/queries";
 import { countTasksCompletedBetween, getProjects } from "@/features/projects/data/queries";
 import { isActive } from "@/features/projects/lib/progress";
@@ -32,7 +33,7 @@ export async function getDashboardData(userId: string, preferences: Preferences,
     }),
     // Every day with any activity, for streaks.
     db.activityLog.groupBy({ by: ["date"], where: { userId, minutes: { gt: 0 } } }),
-    getDsaCounts(userId, today),
+    retryDatabaseRead(() => getDsaCounts(userId, today)),
     getProjects(userId),
     // completedAt is a timestamp: bound it by the user's local midnights.
     countTasksCompletedBetween(userId, startOfDayInZone(weekStart, timeZone), startOfDayInZone(addDays(today, 1), timeZone)),

@@ -27,7 +27,11 @@ DevOS uses PostgreSQL through Prisma 7. These steps take about 5 minutes. **You*
 Copy-Item .env.example .env.local
 ```
 
-Open `.env.local` and replace the two placeholder URLs with yours. Keep `sslmode=require` on Neon URLs.
+Open `.env.local` and replace the placeholders with the URLs from your provider. Keep the original credentials, hosts, ports, database names and channel binding. DevOS derives the driver settings in memory in [lib/postgres.ts](../lib/postgres.ts).
+
+- Node and the maintenance scripts use `sslmode=verify-full` to verify the certificate chain and hostname.
+- Prisma CLI 7.10 uses `sslmode=require&sslaccept=strict` for the direct, shadow and test connections. The native engine treats `verify-full` as an unsupported mode.
+- For local QA only, set `TEST_DATABASE_URL` to a separate Neon branch. Run `npm run dev:test-db` to use it. Changing the database name, TLS settings or pooler suffix on the main host does not isolate a test database.
 
 ## 3. Create the tables and demo data
 

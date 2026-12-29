@@ -10,8 +10,8 @@ import { pathOnly, redact } from "@/lib/security/redact";
  * If DEVOS_ERROR_WEBHOOK_URL is set (https only), the same report is also
  * POSTed there, e.g. to a Slack or Discord incoming webhook.
  *
- * Reports never contain request headers, cookies, query strings, stack traces
- * or raw secrets: messages go through `redact()` first.
+ * Database reports use structured fields only. Raw Prisma messages, SQL,
+ * driver metadata and stack headers can contain connection or request data.
  */
 
 export interface ErrorContext {
@@ -29,6 +29,12 @@ export interface ErrorReport {
   source: string;
   name: string;
   message: string;
+  code?: string;
+  modelName?: string;
+  clientVersion?: string;
+  causeCode?: string;
+  reason?: "connect-timeout" | "pool-wait-timeout";
+  stack?: string[];
   digest?: string;
   path?: string;
   method?: string;
@@ -37,14 +43,71 @@ export interface ErrorReport {
   content: string;
 }
 
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
+}
+
+function valid(value: unknown, pattern: RegExp) {
+  return typeof value === "string" && pattern.test(value) ? value : undefined;
+}
+
+const codePattern = /^(?:P\d{4}|[0-9A-Z]{5}|E[A-Z_]{2,30}|ERR_TLS_CERT_ALTNAME_INVALID)$/;
+
+// Keep file locations only. Never forward the first line, user directories,
+// function arguments, URLs, SQL snippets or raw cause objects.
+function stackLocations(stack: unknown) {
+  if (typeof stack !== "string") return undefined;
+  const frames: string[] = [];
+  for (const frame of stack.split("\n").slice(1)) {
+    if (!/^\s+at /.test(frame) || /[?#=]|:\/\//.test(frame)) continue;
+    const match = frame.match(/[/\\]([\w.-]{1,80}\.[cm]?[jt]sx?:\d+:\d+)\)?\s*$/);
+    if (match) frames.push(redact(match[1]));
+    if (frames.length === 10) break;
+  }
+  return frames.length ? frames : undefined;
+}
+
+// pg-pool has no error code for these two timeouts. Match its fixed
+// messages without forwarding arbitrary text or assigning a fake errno.
+export function poolTimeout(error: unknown) {
+  if (!(error instanceof Error)) return;
+  if (error.message === "Connection terminated due to connection timeout") return "connect-timeout" as const;
+  if (error.message === "timeout exceeded when trying to connect") return "pool-wait-timeout" as const;
+}
+
+export function databaseDiagnostics(error: unknown) {
+  const fields = record(error);
+  const meta = record(fields.meta);
+  const driver = record(meta.driverAdapterError);
+  const cause = record(driver.cause);
+  const underlying = record(fields.cause);
+  return {
+    code: valid(fields.code ?? fields.errorCode, codePattern),
+    reason: poolTimeout(error),
+    modelName: valid(meta.modelName, /^[A-Z][A-Za-z0-9]{0,47}$/),
+    clientVersion: valid(fields.clientVersion, /^\d+\.\d+\.\d+$/),
+    causeCode: valid(underlying.code, codePattern) ?? valid(record(underlying.cause).code, codePattern)
+      ?? valid(cause.originalCode, codePattern)
+      ?? valid(cause.code, codePattern) ?? valid(driver.code, codePattern),
+    stack: stackLocations(fields.stack),
+  };
+}
+
 export function buildErrorReport(error: unknown, context: ErrorContext, now = new Date()): ErrorReport {
-  const fields = typeof error === "object" && error !== null ? (error as { name?: unknown; message?: unknown }) : {};
-  const name = typeof fields.name === "string" ? fields.name : typeof error;
-  const message = redact(typeof fields.message === "string" ? fields.message : String(error));
-  const digest = context.digest ?? (typeof error === "object" && error !== null && "digest" in error ? String(error.digest) : undefined);
-  const path = context.path ? pathOnly(context.path) : undefined;
-  const summary = `DevOS error in ${context.source}${path ? ` (${context.method ?? "GET"} ${path})` : ""}: ${name}: ${message}${digest ? ` [${digest}]` : ""}`;
-  return { devos: "error", time: now.toISOString(), source: context.source, name, message, digest, path, method: context.method, text: summary, content: summary.slice(0, 1_900) };
+  const fields = record(error);
+  const name = redact(valid(fields.name, /^[\w.]{1,64}$/) ?? typeof error);
+  const database = name.startsWith("Prisma") || name === "DriverAdapterError" || name === "DatabaseError"
+    || fields.clientVersion !== undefined || poolTimeout(error) !== undefined || context.source.startsWith("db:");
+  const details = database ? databaseDiagnostics(error) : undefined;
+  const message = details
+    ? ["Database operation failed", details.modelName, details.code, details.causeCode, details.reason].filter(Boolean).join(" / ")
+    : redact(typeof fields.message === "string" ? fields.message : String(error));
+  const digest = valid(context.digest ?? fields.digest, /^\d{1,32}$/);
+  const source = redact(pathOnly(context.source));
+  const path = context.path ? redact(pathOnly(context.path)) : undefined;
+  const method = valid(context.method, /^[A-Z]{3,10}$/);
+  const summary = `DevOS error in ${source}${path ? ` (${method ?? "GET"} ${path})` : ""}: ${name}: ${message}${digest ? ` [${digest}]` : ""}`;
+  return { devos: "error", time: now.toISOString(), source, name, message, ...details, digest, path, method, text: summary, content: summary.slice(0, 1_900) };
 }
 
 function webhookUrl(): string | null {
@@ -59,13 +122,13 @@ export async function reportError(error: unknown, context: ErrorContext): Promis
     report = buildErrorReport(error, context);
     console.error(JSON.stringify(report));
   } catch {
-    console.error(JSON.stringify({ devos: "error", source: context.source, message: "unreportable error" }));
+    console.error(JSON.stringify({ devos: "error", source: "monitoring", message: "unreportable error" }));
     return;
   }
   const url = webhookUrl();
   if (!url) return;
   try {
-    await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report), signal: AbortSignal.timeout(3_000), cache: "no-store" });
+    await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...report, stack: undefined }), signal: AbortSignal.timeout(3_000), cache: "no-store" });
   } catch {
     console.error(JSON.stringify({ devos: "error", source: "monitoring", message: "error webhook unreachable" }));
   }

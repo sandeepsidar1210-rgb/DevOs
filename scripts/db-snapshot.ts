@@ -13,6 +13,7 @@
  */
 import { createHash } from "node:crypto";
 import { Client } from "pg";
+import { endpointHost, postgresOptions } from "../lib/postgres";
 
 process.loadEnvFile(".env.local");
 const target = process.argv[2];
@@ -21,18 +22,19 @@ if (!url) {
   console.error("Usage: npx tsx scripts/db-snapshot.ts <test|main>  (and the matching URL must be set)");
   process.exit(1);
 }
-if (target === "test" && (url === process.env.DIRECT_URL || url === process.env.DATABASE_URL)) {
+if (target === "test" && [process.env.DIRECT_URL, process.env.DATABASE_URL].some(real => real && endpointHost(real) === endpointHost(url))) {
   console.error("TEST_DATABASE_URL equals the real database URL; refusing.");
   process.exit(1);
 }
 
+const connection = postgresOptions(url);
 const TABLES = [
   "users", "sessions", "accounts", "verifications", "projects", "project_tasks", "skills",
   "dsa_problems", "dsa_attempts", "applications", "prep_items", "goals", "activity_logs", "user_settings", "dsa_user_problems",
 ];
 
 async function main() {
-  const c = new Client({ connectionString: url });
+  const c = new Client(connection);
   await c.connect();
   try {
     const exists = async (t: string) => (await c.query(`select to_regclass($1) is not null as e`, [`public.${t}`])).rows[0].e as boolean;

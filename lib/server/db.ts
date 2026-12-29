@@ -1,6 +1,8 @@
 import "server-only";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/lib/generated/prisma/client";
+import { postgresOptions } from "@/lib/postgres";
+import { reportError } from "./monitoring";
 
 /**
  * The Prisma client (server-only).
@@ -39,10 +41,26 @@ interface CachedClient {
 const globalForPrisma = globalThis as unknown as { prismaClients?: Map<typeof PrismaClient, CachedClient> };
 
 function createClient(connectionString: string): PrismaClient {
-  return new PrismaClient({
-    adapter: new PrismaPg({ connectionString }),
-    log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
+  const adapter = new PrismaPg({
+    ...postgresOptions(connectionString),
+    max: 4,
+    idleTimeoutMillis: 90_000,
+    allowExitOnIdle: true,
+  }, {
+    onPoolError: error => void reportError(error, { source: "db:pool" }),
+    onConnectionError: error => void reportError(error, { source: "db:connection" }),
   });
+  // Never let Prisma print raw messages, parameters or source excerpts.
+  // Callers report the structured error with its code and model.
+  const client = new PrismaClient({
+    adapter,
+    log: [{ emit: "event", level: "error" }, ...(process.env.NODE_ENV === "development" ? ["warn" as const] : [])],
+  });
+  client.$on("error", event => {
+    const operation = event.message.match(/\b(\w+\.\w+)\(\)\x60 invocation/)?.[1];
+    console.error(JSON.stringify({ devos: "prisma", time: event.timestamp, operation }));
+  });
+  return client;
 }
 
 export function getDb(): PrismaClient {

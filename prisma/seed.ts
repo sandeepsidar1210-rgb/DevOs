@@ -12,6 +12,7 @@
  * Safe by default: it never overwrites data you've created unless you pass --reset.
  */
 import { PrismaPg } from "@prisma/adapter-pg";
+import { postgresOptions } from "../lib/postgres";
 import { resetDemoProblems } from "./demo-problems";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 import { addDays, fromDateKey, todayKey } from "@/lib/dates";
@@ -44,7 +45,7 @@ if (!connectionString) {
   console.error("✗ DATABASE_URL / DIRECT_URL not set. See docs/DATABASE-SETUP.md.");
   process.exit(1);
 }
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const db = new PrismaClient({ adapter: new PrismaPg(postgresOptions(connectionString)) });
 const reset = process.argv.includes("--reset");
 
 const today = todayKey();

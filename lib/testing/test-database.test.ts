@@ -31,6 +31,7 @@ describe("resolveTestDatabaseUrl (refuses the real database)", () => {
 
   it.each([
     ["the pooled main URL", MAIN_POOLED],
+    ["the same endpoint with different TLS and casing", "postgresql://user@EP-MAIN-THING.EXAMPLE.NEON.TECH./db?sslmode=verify-full"],
     ["the direct main URL", MAIN_DIRECT],
     ["the main endpoint with another database name", "postgresql://x:y@ep-main-thing.example.neon.tech/other"],
   ])("throws for %s", (_, url) => {

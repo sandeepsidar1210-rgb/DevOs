@@ -34,6 +34,7 @@
  *   npx tsx scripts/merge-duplicate-account.ts --unlock-completed-migration --apply    (writes)
  */
 import { PrismaPg } from "@prisma/adapter-pg";
+import { postgresOptions } from "../lib/postgres";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 import { parseAllowlist } from "@/lib/auth/policy";
 
@@ -48,7 +49,7 @@ if (!process.argv.includes("--unlock-completed-migration")) {
 
 process.loadEnvFile(".env.local");
 const apply = process.argv.includes("--apply");
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DIRECT_URL! }) });
+const db = new PrismaClient({ adapter: new PrismaPg(postgresOptions(process.env.DIRECT_URL!)) });
 
 const mask = (email: string) => email.replace(/^(.)(.*?)(.)@/, (_m, a: string, _b: string, c: string) => `${a}***${c}@`);
 

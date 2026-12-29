@@ -194,7 +194,8 @@ See [`ROADMAP.md`](./ROADMAP.md).
 - **Dependencies**: keep the list short; `npm audit` before each release.
 - **Database access** only in server-only modules (`lib/server/db.ts` imports `server-only`). Every query and Server Action filters by the server-resolved `userId`; writes use `where: { id, userId }` so a client can't touch another user's rows by guessing ids. Action arguments are shape-checked and re-validated on the server. Unexpected errors are logged server-side and returned as a generic message.
 - **Database constraints** back up app validation: foreign keys with cascades, `(userId, name)` unique indexes, and CHECK constraints (skill levels 1–5, non-negative minutes).
-- **Connections** use TLS (`sslmode=require`, which `pg` currently treats as `verify-full`; switch to `verify-full` explicitly before `pg` v9). The app uses the pooled URL; only the CLI uses the direct URL.
+- **Connections** use `sslmode=verify-full` for Node and `sslmode=require&sslaccept=strict` for Prisma CLI. Each cached runtime client has at most four connections, a 5 s acquisition timeout, TCP keepalive and a 90 s idle timeout.
+- **Read recovery** allows one retry after 150–249 ms for transient connection failures or an expired pre-query pool checkout in daily GET loaders, the web dashboard DSA counts and the web practice view. Session resolution, mutations and transactions stay outside this retry. A persistent failure reaches the existing error handler.
 - **Authentication (M4):** Better Auth with database sessions (httpOnly cookies), hashed passwords, encrypted OAuth tokens, rate limiting, CSRF origin checks, an allowlist-only sign-up, and explicit GitHub linking that requires a verified, matching email. Details: `docs/milestones/04-authentication.md`.
 - **Still open after M10:** email verification and password reset (need an email provider).
 

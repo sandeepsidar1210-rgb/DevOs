@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { betterAuth } from "better-auth";
+import { Client } from "pg";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { mobileAuth } from "@/lib/auth/mobile";
 import { getDb } from "@/lib/server/db";
@@ -80,6 +81,31 @@ describe.skipIf(!url)("web and native daily data share one account", () => {
     await getDb().dsaProblem.deleteMany({ where: { slug: { startsWith: "itest-" + scope }, userProblems: { none: {} }, attempts: { none: {} } } });
     await getDb().$disconnect();
     restore();
+  });
+
+  it("reuses a cold connection and keeps the signed session across concurrent Today and DSA reads", async () => {
+    const db = getDb();
+    await db.$disconnect();
+    const connects = vi.spyOn(Client.prototype, "connect");
+    try {
+      const first = await get(today);
+      expect(first.status).toBe(200);
+      const warm = connects.mock.calls.length;
+      expect(warm).toBeGreaterThan(0);
+      expect(getDb()).toBe(db);
+      expect((await get(dsa)).status).toBe(200);
+      expect(connects.mock.calls.length).toBe(warm);
+
+      const responses = await Promise.all([get(today), get(dsa), get(practice)]);
+      expect(responses.map(r => r.status)).toEqual([200, 200, 200]);
+      const day = reads.today.parse(await responses[0].json());
+      expect(reads.dsa.parse(await responses[1].json()).solved).toBe(day.solved);
+      expect(reads.practice.parse(await responses[2].json()).metrics.weekly).toBe(day.solvedThisWeek);
+      expect(day.targetDsaProblems).toBe(9);
+      expect((await auth.api.getSession({ headers: new Headers({ cookie: alice }) }))?.user.id).toBe(uid);
+    } finally {
+      connects.mockRestore();
+    }
   });
 
   it("rejects missing sessions, forged origins, spoofed owners and malformed dates", async () => {

@@ -7,6 +7,9 @@ const { buildErrorReport } = await import("@/lib/server/monitoring");
 describe("redact", () => {
   it.each([
     ["a connection string", "connect failed: postgresql://devos:s3cretPass@ep-x-pooler.neon.tech/neondb?sslmode=require", "s3cretPass"],
+    ["a PostgreSQL URL without userinfo", "failed at postgresql://db.example.com/app", "db.example.com"],
+    ["a URL query", "retry /report?search=private-data&from=today", "private-data"],
+    ["an access token", '{"access_token":"private-value"}', "private-value"],
     ["an Anthropic key", "bad key sk-ant-api03-AbCdEf123456", "sk-ant-api03-AbCdEf123456"],
     ["a GitHub token", "token gho_abcdefghijklmnopqrstuvwxyz0123", "gho_abcdefghijklmnopqrstuvwxyz0123"],
     ["a bearer header", "Authorization: Bearer abc.def.ghi", "abc.def.ghi"],

@@ -4,6 +4,7 @@ import { resolveSessionUser } from "./current-user";
 import { notFound, saveFailed, writeConflict, type ActionResult } from "./action-result";
 import { duplicate, staleEdit } from "./daily-write";
 import { reportError } from "./monitoring";
+import { retryDatabaseRead } from "./read-retry";
 
 const headers = { "Cache-Control": "private, no-store" };
 const fail = (status: number, code: string, message?: string) =>
@@ -28,7 +29,8 @@ export function readDaily(request: Request, load: (userId: string, date?: string
     const params = new URL(request.url).searchParams;
     const parsed = dated.safeParse(Object.fromEntries(params));
     if (!parsed.success || params.size > (acceptsDate ? 1 : 0)) return fail(400, "INVALID_QUERY");
-    return Response.json(await load(userId, parsed.data.date), { headers });
+    const data = await retryDatabaseRead(() => load(userId, parsed.data.date));
+    return Response.json(data, { headers });
   });
 }
 

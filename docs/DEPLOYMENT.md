@@ -26,8 +26,8 @@ DevOS is a standard Next.js 16 app that needs **Node.js 20.9+** and **PostgreSQL
 
 | Variable | Required | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | yes | Neon **pooled** URL (`-pooler` host), with `sslmode=require` (or `verify-full`). |
-| `DIRECT_URL` | for migrations | Neon direct URL. Only the Prisma CLI uses it. |
+| `DATABASE_URL` | yes | Neon **pooled** URL (`-pooler` host). Node enforces `sslmode=verify-full`. |
+| `DIRECT_URL` | for migrations | Neon direct URL. Prisma CLI enforces `sslmode=require&sslaccept=strict`. Node maintenance scripts use `verify-full`. |
 | `BETTER_AUTH_SECRET` | yes | 32+ random characters (`openssl rand -base64 32`). Use a **new** one for production, not your local one. |
 | `BETTER_AUTH_URL` | yes | The public origin, e.g. `https://devos.example.com` (https, no trailing slash). |
 | `DEVOS_ALLOWED_EMAILS` | yes | Comma-separated emails that may sign up. Empty means nobody can. |
@@ -63,9 +63,9 @@ A production server runs the same check when it starts and **refuses to start** 
 
 ## 5. Monitoring
 
-- Every unexpected server error (pages, Server Actions, route handlers) is logged as one JSON line: `{"devos":"error","source":…,"digest":…,"message":…}`. Secrets, emails, query strings and stack traces are removed first.
+- Every unexpected server error (pages, Server Actions, route handlers) is logged as one JSON line: `{"devos":"error","source":…,"digest":…,"message":…}`. Prisma errors keep validated codes, model, client version and file locations in server logs. Raw database messages, SQL, credentials and request query strings are excluded. Webhook reports omit the file locations.
 - Users see only an error id (the `digest`), which you can search for in the logs.
-- With `DEVOS_ERROR_WEBHOOK_URL` set, the same report is also POSTed there.
+- With `DEVOS_ERROR_WEBHOOK_URL` set, the server sends the sanitized summary and codes to that endpoint.
 
 ## 6. Rolling back
 

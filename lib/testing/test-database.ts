@@ -12,13 +12,9 @@
  *    parallel never delete each other's users. Nothing else is touched.
  */
 import type { PrismaClient } from "@/lib/generated/prisma/client";
+import { endpointHost } from "../postgres";
 
 export const TEST_EMAIL_DOMAIN = "devos-integration.test";
-
-function endpointHost(url: string): string {
-  // Pooled and direct URLs of the same Neon endpoint differ only by "-pooler".
-  return new URL(url).hostname.replace("-pooler", "");
-}
 
 /** The test database URL, null if not configured. Throws if it could be the real database. */
 export function resolveTestDatabaseUrl(): string | null {
