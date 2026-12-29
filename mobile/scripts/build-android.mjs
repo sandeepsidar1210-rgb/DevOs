@@ -16,7 +16,7 @@ if (!qa && origin !== pinned) throw Error("Use a canonical production origin wit
 if (!qa && !existsSync(resolve(homedir(), ".devos/android.properties")))
   throw Error("Configure the private Android signing file first.");
 const env = { ...process.env, NODE_ENV: "production", EXPO_NO_DOTENV: "1", DEVOS_ANDROID_TARGET: target };
-for (const key in env) if (/^(EXPO_PUBLIC_|DATABASE_URL|DIRECT_URL|TEST_DATABASE_URL|BETTER_AUTH_|GITHUB_CLIENT_|ANTHROPIC_|DEVOS_ERROR_)/.test(key)) delete env[key];
+for (const key in env) if (/^(EXPO_PUBLIC_|DATABASE_URL|DIRECT_URL|TEST_DATABASE_URL|BETTER_AUTH_|DSA_GITHUB_|GITHUB_CLIENT_|ANTHROPIC_|DEVOS_ERROR_)/.test(key)) delete env[key];
 env.EXPO_PUBLIC_API_URL = origin;
 if (qa) env.EXPO_PUBLIC_DEVOS_QA = "1";
 const win = process.platform === "win32";
@@ -41,7 +41,7 @@ run(win ? "cmd.exe" : "./gradlew", [...(win ? ["/d","/c","gradlew.bat"] : []), "
 const variant = qa ? "qa" : "release";
 const file = resolve("android/app/build/outputs", bundle ? "bundle" : "apk", variant, "app-" + variant + (bundle ? ".aab" : ".apk"));
 // Compare locally after packaging. Never pass backend values to Gradle, Metro or argv.
-const names = ["DATABASE_URL","DIRECT_URL","TEST_DATABASE_URL","BETTER_AUTH_SECRET","GITHUB_CLIENT_SECRET","ANTHROPIC_API_KEY","DEVOS_ERROR_WEBHOOK_URL"];
+const names = ["DATABASE_URL","DIRECT_URL","TEST_DATABASE_URL","BETTER_AUTH_SECRET","GITHUB_CLIENT_SECRET","DSA_GITHUB_PRIVATE_KEY","ANTHROPIC_API_KEY","DEVOS_ERROR_WEBHOOK_URL"];
 const sources = [process.env, ...["../.env.local", "../.env.production.local"].filter(existsSync).map(path => parseEnv(readFileSync(path, "utf8")))];
 const secrets = sources.flatMap(source => names.map(key => source[key]).filter(Boolean));
 run("java", ["scripts/VerifyArchive.java", file, target], ".", secrets.join("\n"));

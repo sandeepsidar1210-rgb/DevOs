@@ -96,6 +96,8 @@ model Account {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  dsaRepository DsaRepository?
+
   /// A GitHub identity can belong to only one DevOS user.
   @@unique([providerId, accountId])
   @@index([userId])
@@ -389,6 +391,21 @@ model DsaProfile {
   lastRemote DateTime?
   @@unique([userId, platform])
   @@map("dsa_profiles")
+}
+
+/// One bounded, versioned review queue per linked GitHub identity. Unlinking
+/// purges private file metadata, never the user's confirmed DSA attempts.
+model DsaRepository {
+  accountId      String   @id
+  account        Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  repositoryId   String
+  installationId String
+  head           String
+  version        String
+  lastSync       DateTime
+  manifest       Json
+
+  @@map("dsa_repositories")
 }
 
 model DsaSync {

@@ -12,6 +12,7 @@ import { Refuse, runSerializable } from "@/lib/server/transactions";
 import { attemptOutcomeMap, difficultyMap, platformMap } from "./data/mappers";
 import { findTrackedProblem } from "./lib/problems";
 import { problemSlug } from "./lib/urls";
+import { normalize } from "./repository/scan";
 import { attemptSchema, DSA_LIMITS, isLoggableDate, logProblemSchema, parseProblemDetails } from "./lib/validation";
 
 /**
@@ -61,47 +62,61 @@ export async function logProblem(userId: string, raw: unknown, createId?: string
   const input = parsed.data;
   if (!(await isLoggableForUser(userId, input.date))) return futureDate;
 
+  return runSerializable("logProblem", tx => logProblemInTransaction(tx, userId, input, createId));
+}
+
+// Repository review and manual logging must share catalog matching, caps and
+// writes. The caller checks the date in the user's zone before the transaction.
+export async function logProblemInTransaction(
+  tx: Prisma.TransactionClient, userId: string, input: import("./lib/validation").LogProblemInput,
+  createId?: string, review = false,
+) {
   const platform = platformMap.toDb(input.platform);
   const slug = problemSlug(input.title, input.urlSlug);
-  if (!slug) return { ok: false, fieldErrors: { title: "Use a title with letters or digits." } };
+  if (!slug) throw new Refuse({ ok: false, fieldErrors: { title: "Use a title with letters or digits." } });
 
-  const result = await runSerializable("logProblem", async (tx) => {
-    if (createId) rejectDuplicate(await tx.dsaAttempt.findFirst({ where: { id: createId, userId }, select: { id: true } }));
-    const mine = await tx.dsaUserProblem.findMany({
-      where: { userId, problem: { platform } },
-      select: { id: true, problemId: true, title: true, url: true, problem: { select: { slug: true } } },
-    });
-    const tracked = findTrackedProblem(
-      mine.map((p) => ({ ...p, platform: input.platform, slug: p.problem.slug })),
-      { platform: input.platform, title: input.title, urlSlug: input.urlSlug },
-    );
-
-    let target: { id: string; problemId: string };
-    if (tracked) {
-      target = tracked;
-    } else {
-      if ((await tx.dsaUserProblem.count({ where: { userId } })) >= DSA_LIMITS.problemsPerUser) throw new Refuse(problemCap);
-      const problemId = await catalogId(tx, { platform, slug, title: input.title, difficulty: difficultyMap.toDb(input.difficulty), topics: input.topics });
-      target = await tx.dsaUserProblem.create({
-        data: { userId, problemId, title: input.title, difficulty: difficultyMap.toDb(input.difficulty), topics: input.topics, url: input.url },
-        select: { id: true, problemId: true },
-      });
-    }
-
-    await assertAttemptRoom(tx, userId, input.date);
-    await tx.dsaAttempt.create({
-      data: {
-        id: createId,
-        userId,
-        problemId: target.problemId,
-        userProblemId: target.id,
-        outcome: attemptOutcomeMap.toDb(input.outcome),
-        solvedAt: fromDateKey(input.date),
-        timeMinutes: input.timeMinutes,
-      },
-    });
+  if (createId) rejectDuplicate(await tx.dsaAttempt.findFirst({ where: { id: createId, userId }, select: { id: true } }));
+  const mine = await tx.dsaUserProblem.findMany({
+    where: { userId, problem: { platform } },
+    select: { id: true, problemId: true, title: true, url: true, problem: { select: { slug: true } } },
   });
-  return result;
+  const tracked = findTrackedProblem(
+    mine.map((p) => ({ ...p, platform: input.platform, slug: p.problem.slug })),
+    { platform: input.platform, title: input.title, urlSlug: input.urlSlug },
+  );
+
+  if (review && !tracked && mine.some(p =>
+    normalize(p.problem.slug) === normalize(slug) || normalize(p.title) === normalize(input.title))) {
+    throw new Refuse({ ok: false, message: "A similar title is already tracked. Use its exact title or skip this suggestion." });
+  }
+  let target: { id: string; problemId: string };
+  if (tracked) {
+    if (review && await tx.dsaAttempt.findFirst({
+      where: { userId, userProblemId: tracked.id, outcome: { in: ["SOLVED", "SOLVED_WITH_HELP"] } },
+      select: { id: true },
+    })) throw new Refuse({ ok: false, message: "This problem is already solved. Skip it to preserve the existing attempt." });
+    target = tracked;
+  } else {
+    if ((await tx.dsaUserProblem.count({ where: { userId } })) >= DSA_LIMITS.problemsPerUser) throw new Refuse(problemCap);
+    const problemId = await catalogId(tx, { platform, slug, title: input.title, difficulty: difficultyMap.toDb(input.difficulty), topics: input.topics });
+    target = await tx.dsaUserProblem.create({
+      data: { userId, problemId, title: input.title, difficulty: difficultyMap.toDb(input.difficulty), topics: input.topics, url: input.url },
+      select: { id: true, problemId: true },
+    });
+  }
+
+  await assertAttemptRoom(tx, userId, input.date);
+  await tx.dsaAttempt.create({
+    data: {
+      id: createId,
+      userId,
+      problemId: target.problemId,
+      userProblemId: target.id,
+      outcome: attemptOutcomeMap.toDb(input.outcome),
+      solvedAt: fromDateKey(input.date),
+      timeMinutes: input.timeMinutes,
+    },
+  });
 }
 
 /**

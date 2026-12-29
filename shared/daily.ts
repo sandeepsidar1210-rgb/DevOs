@@ -1,3 +1,4 @@
+import { repositoryChange, repositoryView } from "./repository";
 import { z } from "zod";
 import { journal, metrics, submission, tracking } from "./practice";
 import { ACTIVITY_CATEGORIES, GOAL_CATEGORIES, difficulties, platforms, attemptOutcomes, problemStatuses } from "./options";
@@ -26,6 +27,7 @@ const problem = problemFields.extend({
 // These are the wire shapes. Domain limits, normalization, ownership and
 // date windows are enforced by the same services as the web forms.
 export const writes = {
+  repository: repositoryChange,
   goals: z.discriminatedUnion("op", [
     z.strictObject({ op: z.literal("create"), requestId, data: goalFields.extend({ date: day }) }),
     z.strictObject({ op: z.literal("edit"), id, before: goalFields, data: goalFields }),
@@ -46,6 +48,7 @@ export const writes = {
 const minuteDay = z.object({ date: day, minutes: z.number() });
 const calendar = { today: day, timeZone: z.string() };
 export const reads = {
+  repository: repositoryView,
   practice: z.object({
     ...calendar, solved: z.number(), tracking, metrics,
     problems: z.array(problem.extend({ ...journal.shape, imported: z.boolean(), externalProblemId: z.string().nullable(),

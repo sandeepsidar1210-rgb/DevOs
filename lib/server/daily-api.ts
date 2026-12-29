@@ -34,14 +34,15 @@ export function readDaily(request: Request, load: (userId: string, date?: string
   });
 }
 
-export function writeDaily<T>(request: Request, schema: z.ZodType<T>, save: (userId: string, input: T) => Promise<ActionResult & { status?: number }>) {
+export function writeDaily<T>(request: Request, schema: z.ZodType<T>, save: (userId: string, input: T) => Promise<ActionResult & { status?: number }>, allowWeb = false) {
   return authenticated(request, async userId => {
     // Native sends an explicit non-simple header. No CORS opt-in. Browser
     // requests must also come from the configured first-party origin.
     const h = request.headers;
     const origin = h.get("origin");
     const trusted = process.env.BETTER_AUTH_URL;
-    if (h.get("x-devos-client") !== "native" || (h.has("sec-fetch-site") && h.get("sec-fetch-site") !== "same-origin") ||
+    const web = allowWeb && h.get("x-devos-client") === "web" && !!origin && h.get("sec-fetch-site") === "same-origin";
+    if ((!web && h.get("x-devos-client") !== "native") || (h.has("sec-fetch-site") && h.get("sec-fetch-site") !== "same-origin") ||
         (origin !== null && (!trusted || origin !== new URL(trusted).origin))) return fail(403, "FORBIDDEN");
     if (h.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return fail(415, "JSON_REQUIRED");
     if (new URL(request.url).search) return fail(400, "INVALID_QUERY");

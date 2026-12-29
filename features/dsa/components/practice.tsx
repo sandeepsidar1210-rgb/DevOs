@@ -17,6 +17,7 @@ import {
   type PracticeChange,
   type Tracking,
 } from "@/shared/practice";
+import { RepositoryReview } from "./repository-review";
 import { savePractice } from "../practice-actions";
 import type { UserProblem } from "../types";
 
@@ -333,7 +334,10 @@ export function Practice({ stats, state, timeZone }: { stats: Metrics; state: Tr
           </ul>
         </div>
       </SectionCard>
-      <Connection state={state} timeZone={timeZone} />
+      <div className="grid gap-4">
+        <RepositoryReview />
+        <Connection state={state} timeZone={timeZone} />
+      </div>
     </div>
   );
 }

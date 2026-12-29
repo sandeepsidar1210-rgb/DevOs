@@ -1,3 +1,4 @@
+import { RepositoryReview } from "../../components/repository-review";
 import { ProgressSummary } from "../../components/progress";
 import { Insights, Notebook } from "../../components/practice";
 import { sourceName } from "../../../../shared/practice";
@@ -109,6 +110,7 @@ export default function Dsa() {
     <Page title="DSA" query={query} action={<LinkButton title="+ Problem" onPress={() => data && setDraft({ date: data.today })}/>}>
       {snapshot => <>
         <Insights data={snapshot.metrics} tracking={snapshot.tracking} timeZone={snapshot.timeZone}/>
+        <RepositoryReview/>
         <ProgressSummary label="Problem progress" caption="solved" value={snapshot.solved} total={snapshot.problems.length}/>
         {snapshot.problems.length === 0 ? <Text style={ui.caption}>Add a problem with your first attempt. You can keep practicing it here.</Text> : <>
           <Field title="Search problems" value={search} onChangeText={setSearch} placeholder="Title or topic" autoCorrect={false}/>

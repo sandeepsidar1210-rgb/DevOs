@@ -13,7 +13,7 @@ export async function request(client: QueryClient, owner: string, path: string, 
   if (!cookie || client.getQueryData(me.queryKey)?.id !== owner) throw new RequestError("Please sign in again.", 401);
   const controller = new AbortController();
   const abort = () => controller.abort();
-  const timeout = setTimeout(abort, (path === "github" || path === "practice") && body ? 120000 : 25000);
+  const timeout = setTimeout(abort, (path === "repository" || path === "github" || path === "practice") && body ? 120000 : 25000);
   signal?.addEventListener("abort", abort);
   try {
     if (signal?.aborted) abort();
@@ -74,7 +74,7 @@ export function useWrite<K extends keyof Changes>(name: K) {
       if (result?.ok !== true) throw new Error("Refresh to check if your change was saved.");
     },
     onSettled: async () => {
-      await Promise.all([name, "today", ...(name === "dsa" ? ["practice"] : [])].map(key => client.invalidateQueries({ queryKey: ["daily", owner, key] })));
+      await Promise.all([name, "today", ...(name === "repository" ? ["practice", "dsa"] : name === "dsa" ? ["practice", "repository"] : [])].map(key => client.invalidateQueries({ queryKey: ["daily", owner, key] })));
     },
   });
   async function save(change: Changes[K], done?: () => void) {
