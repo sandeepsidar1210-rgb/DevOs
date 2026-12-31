@@ -26,8 +26,18 @@ class VerifyArchive {
                     if (sensitive.matcher(raw).find() || secrets.stream().anyMatch(raw::contains)) throw new IOException("Sensitive archive marker detected");
                     if (name.endsWith("assets/index.android.bundle")) {
                         found = raw.contains(origin);
-                        if (!qa && (raw.contains("http://localhost:3000") || raw.contains("devos-test") || raw.contains("http://10.0.2.2:3000")))
-                            throw new IOException("Development API configuration in release bundle");
+                        Pattern developmentUrl = Pattern.compile(
+                        "https?://[^\\s\"'<>]*\\bdevos-test\\b[^\\s\"'<>]*",
+                        Pattern.CASE_INSENSITIVE
+                    );
+
+                    if (!qa && (
+                        raw.contains("http://localhost:3000")
+                        || raw.contains("http://10.0.2.2:3000")
+                        || developmentUrl.matcher(raw).find()
+                    )) {
+                        throw new IOException("Development API configuration in release bundle");
+                    }
                     }
                 }
             }

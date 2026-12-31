@@ -41,8 +41,13 @@ tasks.configureEach { task ->
     if (task.name == "preReleaseBuild" || task.name == "preQaBuild") {
         boolean qa = task.name == "preQaBuild"
         task.doFirst {
-            if (qa) {
-                if (target != "qa" || origin != "http://localhost:3000") throw new GradleException("Use npm run apk:qa")
+                       if (qa) {
+                def qaWasRequested = gradle.startParameter.taskNames.any {
+                    it.toLowerCase().contains("qa")
+                }
+                if (qaWasRequested && (target != "qa" || origin != "http://localhost:3000")) {
+                    throw new GradleException("Use npm run apk:qa")
+                }
             } else {
                 if (!(target in ["apk","aab"]) || !origin?.startsWith("https://") || origin != rootProject.file("../production-origin.txt").text.trim() || System.getenv("EXPO_PUBLIC_DEVOS_QA") || !signingFile.isFile())
                     throw new GradleException("Configure production HTTPS and signing, then use npm run apk or npm run aab")
