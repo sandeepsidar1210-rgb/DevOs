@@ -54,6 +54,23 @@ test("real Java verifier accepts clean APK and AAB layouts and rejects protected
       verify("apk", key, true);
       verify("aab", value, true);
     }
+    verify("aab", "clean", false);
+    const metadata = "BUNDLE-METADATA/com.android.tools.build.obfuscation";
+    mkdirSync(join(cwd, metadata), { recursive: true });
+    const checkMap = (name: string, content: string, expected: string, status: number) => {
+      writeFileSync(join(cwd, metadata, name), content);
+      writeFileSync(join(cwd, "mapping.txt"), expected);
+      assert.equal(run("jar", ["--create", "--file", "map.aab", "base", metadata + "/" + name]).status, 0);
+      const result = run("java", ["-cp", cwd, "VerifyArchive", "map.aab", "aab", "mapping.txt"], input);
+      assert.equal(result.status, status);
+      assert.ok(!result.stderr.includes(markers.CRON_SECRET));
+    };
+    const map = "# compiler: R8\n";
+    checkMap("proguard.map", map, map, 0);
+    checkMap("proguard.map", map, map + "other", 1);
+    checkMap("source.map", map, map, 1);
+    const leaked = map + markers.CRON_SECRET;
+    checkMap("proguard.map", leaked, leaked, 1);
   } finally {
     temp.remove();
   }

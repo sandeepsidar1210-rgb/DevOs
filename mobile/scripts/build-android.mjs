@@ -40,7 +40,8 @@ const variant = qa ? "qa" : "release";
 const file = resolve("android/app/build/outputs", bundle ? "bundle" : "apk", variant, "app-" + variant + (bundle ? ".aab" : ".apk"));
 // Compare locally after packaging. Never pass backend values to Gradle, Metro or argv.
 const sources = [process.env, ...["../.env.local", "../.env.production.local"].filter(existsSync).map(path => parseEnv(readFileSync(path, "utf8")))];
-run("java", ["scripts/VerifyArchive.java", file, target], ".", scannerInput(sources));
+const mapping = bundle ? ["android/app/build/outputs/mapping/release/mapping.txt"] : [];
+run("java", ["scripts/VerifyArchive.java", file, target, ...mapping], ".", scannerInput(sources));
 if (!bundle) {
   const tools = resolve(env.ANDROID_HOME || env.ANDROID_SDK_ROOT, "build-tools/37.0.0");
   const signer = resolve(tools, "lib/apksigner.jar");

@@ -1,5 +1,7 @@
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.zip.*;
@@ -19,10 +21,18 @@ class VerifyArchive {
                 if (sensitive.matcher(name).find() || secrets.stream().anyMatch(name::contains))
                     throw new IOException("Sensitive archive marker detected");
                 if (entry.isDirectory()) continue;
-                if (name.matches("(?i)(?:.*/)?(?:[.]env(?:[.].*)?|.*[.](?:jks|keystore|p12|pem|map))"))
+                // AGP embeds the release R8 mapping as Play metadata. Accept only
+                // this build's exact bytes and still scan them for secrets below.
+                boolean mapping = args[1].equals("aab") && args.length == 3 &&
+                    name.equals("BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map");
+                if (!mapping && name.matches("(?i)(?:.*/)?(?:[.]env(?:[.].*)?|.*[.](?:jks|keystore|p12|pem|map))"))
                     throw new IOException("Unexpected private or development file");
                 try (InputStream in = archive.getInputStream(entry)) {
-                    String raw = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+                    byte[] bytes = in.readAllBytes();
+                    String raw = new String(bytes, StandardCharsets.ISO_8859_1);
+                    if (mapping && (!raw.startsWith("# compiler: R8\n") ||
+                        !Arrays.equals(bytes, Files.readAllBytes(Path.of(args[2])))))
+                        throw new IOException("Unexpected R8 metadata");
                     if (sensitive.matcher(raw).find() || secrets.stream().anyMatch(raw::contains)) throw new IOException("Sensitive archive marker detected");
                     if (name.endsWith("assets/index.android.bundle")) {
                         found = raw.contains(origin);
