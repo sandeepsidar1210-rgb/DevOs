@@ -40,3 +40,11 @@ it("keeps distinct platform identities and excludes failed attempts", () => {
   expect(stats.days.at(-1)?.total).toBe(2);
   expect(practiceMetrics([], "2026-01-03").streak).toBe(0);
 });
+
+it("counts an unclassified GitHub solve without inventing a submission or duration", () => {
+  const stats = practiceMetrics([{ ...problem, difficulty: "Unknown", topics: [],
+    attempts: [{ ...solved("2026-02-01"), repository: true, timeMinutes: 0 }] }], "2026-02-01");
+  expect(stats).toMatchObject({ today: 1, weekly: 1, streak: 1, recent: [], topics: [],
+    difficulty: { Unknown: 1, Easy: 0, Medium: 0, Hard: 0 },
+    repositoryActivity: [{title:"One", date:"2026-02-01"}] });
+});

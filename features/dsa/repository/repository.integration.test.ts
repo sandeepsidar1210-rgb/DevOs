@@ -1,8 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { generateKeyPairSync } from "node:crypto";
+import { processPush, receive } from "./webhook";
+import { createHmac, generateKeyPairSync } from "node:crypto";
 import { GET, POST } from "@/app/api/v1/repository/route";
 import { getDb } from "@/lib/server/db";
 import { clearRateLimits, createTestUser, deleteTestUsers, resolveTestDatabaseUrl, useTestDatabase } from "@/lib/testing/test-database";
+import * as automatic from "./automatic";
+import { getDsaCounts } from "../data/queries";
+import { GET as practiceApi } from "@/app/api/v1/practice/route";
 import { practiceView } from "../data/practice";
 import { logProblem } from "../service";
 import * as dsa from "../service";
@@ -34,6 +38,7 @@ const sha = (letter: string) => letter.repeat(40);
 const file = (path: string, hash: string) => ({ type: "blob", mode: "100644", path, size: 100, sha: sha(hash) });
 const account = { login: repositoryName.split("/")[0], id: 101 };
 const permissions = { contents: "read", metadata: "read" };
+let extras: ReturnType<typeof file>[] = [];
 let head = sha("a"), failTree = false;
 const http = vi.fn(async (url: string) => {
   const json = Response.json;
@@ -44,7 +49,7 @@ const http = vi.fn(async (url: string) => {
   if (url.includes("/git/trees/")) return json({ truncated: failTree, tree: [
     file(scope + (head === sha("a") ? "one.cpp" : "renamed.cpp"), "c"),
     file(scope + "two.c", "d"), file(scope + "two.cpp", "e"),
-    file(scope + "three.sql", "f"),
+    file(scope + "three.sql", "f"), ...extras,
   ] });
   throw Error("unexpected");
 });
@@ -58,7 +63,7 @@ describe.skipIf(!url)("private repository on isolated Neon", () => {
     const key = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
     const githubId = String(Math.floor(100000000000 + Math.random() * 1000000000));
     account.id = Number(githubId);
-    vi.stubEnv("DSA_GITHUB_APP_ID", "77").stubEnv("DSA_GITHUB_OWNER_ID", githubId)
+    vi.stubEnv("DSA_GITHUB_WEBHOOK_SECRET","").stubEnv("DSA_GITHUB_APP_ID", "77").stubEnv("DSA_GITHUB_OWNER_ID", githubId)
       .stubEnv("DSA_GITHUB_REPOSITORY_ID", "88").stubEnv("DSA_GITHUB_PRIVATE_KEY", key)
       .stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
     accountId = (await db.account.create({ data: { providerId: "github", accountId: githubId, userId: a } })).id;
@@ -160,5 +165,79 @@ describe.skipIf(!url)("private repository on isolated Neon", () => {
     expect((await queue()).version).toBeNull();
     expect(await db.dsaAttempt.count({ where: { userId: a } })).toBe(2);
     expect(await db.dsaSync.count({ where: { userId: a, success: false } })).toBe(1);
+  });
+  it("processes only linked pushes once, rolls back failures and catches up with manual sync", async () => {
+    const db = getDb();
+    session.id = a;
+    const secret = crypto.randomUUID();
+    vi.stubEnv("DSA_GITHUB_WEBHOOK_SECRET",secret);
+    expect((await post(first)).status).toBe(200);
+    const initial = await queue();
+    const before = await practiceView(a);
+    const schedule = vi.fn();
+    const deliver = async (id: string, installation = 3) => {
+      const body = JSON.stringify({ installation: { id: installation }, ref: "refs/heads/main", after: head, deleted: false,
+        repository: { id: 88, owner: account, private: true, full_name: repositoryName, default_branch: "main" } });
+      return (await receive(new Request(endpoint,{method:"POST",body,headers:{
+        "content-type":"application/json","x-github-event":"push","x-github-delivery":id,
+        "x-hub-signature-256":"sha256="+createHmac("sha256",secret).update(body).digest("hex"),
+      }}),schedule)).status;
+    };
+    head = sha("1");
+    extras = [file("Hard/Graph/"+scope+"matrix.cpp","1"),file(scope+"matrix.py","2"),file(scope+"sum.c","3")];
+    const id = crypto.randomUUID();
+    expect(await deliver(id,4)).toBe(403);
+    expect(await deliver(id)).toBe(202);
+    expect(await deliver(id)).toBe(204);
+    expect(await deliver(crypto.randomUUID())).toBe(204);
+    expect(schedule).toHaveBeenCalledTimes(1);
+    failTree = true;
+    await processPush(id);
+    expect(await queue()).toMatchObject({version:initial.version,automation:"failed"});
+    expect((await practiceView(a)).solved).toBe(before.solved);
+    failTree = false;
+    expect(await deliver(id)).toBe(202);
+    const actual = automatic.recordChanges;
+    // A serialization conflict can retry the transaction before we reach the
+    // injected refusal. Keep the failure scoped to this entire worker call.
+    let reachedRollback = false;
+    const fail = vi.spyOn(automatic, "recordChanges").mockImplementation(async (...args) => {
+      await actual(...args);
+      reachedRollback = true;
+      throw new Refuse({ ok: false, message: "Injected rollback" });
+    });
+    try { await processPush(id); } finally { fail.mockRestore(); }
+    expect(reachedRollback).toBe(true);
+    expect(await queue()).toMatchObject({version:initial.version,automation:"failed"});
+    expect((await practiceView(a)).solved).toBe(before.solved);
+    expect(await deliver(id)).toBe(202);
+    await Promise.all([processPush(id), processPush(id)]);
+    expect(await deliver(id)).toBe(204);
+    expect(await deliver(crypto.randomUUID())).toBe(204);
+    const synced = await practiceView(a);
+    expect(synced.solved).toBe(before.solved+2);
+    expect(synced.metrics.difficulty.Unknown).toBe(1);
+    expect(synced.metrics.topics).toContainEqual({topic:"Graph",count:1});
+    expect(synced.metrics.today).toBe(2);
+    expect(synced.metrics.streak).toBe(1);
+    expect(await getDsaCounts(a,synced.today)).toEqual({solved:synced.solved,solvedThisWeek:synced.metrics.weekly});
+    const native = await practiceApi(new Request("https://example.org/api/v1/practice",{headers:{"x-devos-dsa":"15"}}));
+    expect((await native.json()).problems).toEqual(synced.problems);
+    const legacy = await practiceApi(new Request("https://example.org/api/v1/practice"));
+    expect(JSON.stringify((await legacy.json()).problems)).not.toContain('"Unknown"');
+    expect(synced.problems.find(p=>p.title.endsWith("matrix"))?.attempts).toMatchObject([{repository:true,submission:null}]);
+    expect(await db.dsaSubmission.count({where:{userId:a}})).toBe(0);
+    expect((await practiceView(b)).solved).toBe(0);
+    const q = await queue();
+    expect(q.summary).toContain("2 solves");
+    head = sha("2");
+    extras = [file("Medium/"+scope+"sum.c","4")];
+    await db.dsaRepository.update({ where: { accountId }, data: { lastSync: new Date(0) } });
+    expect((await post({op:"scan",version:q.version})).status).toBe(200);
+    const final = await practiceView(a);
+    expect(final.solved).toBe(synced.solved);
+    expect(final.problems.find(p=>p.title.endsWith("sum"))).toMatchObject({difficulty:"Medium",attempts:[{repository:true}]});
+    expect(final.problems.find(p=>p.notes==="Keep me")?.difficulty).toBe("Hard");
+    expect((await queue()).summary).toContain("1 revisions");
   });
 });

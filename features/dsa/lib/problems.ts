@@ -53,11 +53,11 @@ export interface ProblemSummary {
 
 export function problemSummary(problem: UserProblem): ProblemSummary {
   const last = latestAttempt(problem);
-  const solvedTimes = problem.attempts.filter((a) => isSolvedOutcome(a.outcome) && a.submission?.minutesKnown !== false).map((a) => a.timeMinutes);
+  const solvedTimes = problem.attempts.filter((a) => isSolvedOutcome(a.outcome) && a.submission?.minutesKnown !== false && (!a.repository || a.timeMinutes > 0)).map((a) => a.timeMinutes);
   return {
     attemptCount: problem.attempts.length,
     lastDate: last?.date ?? null,
-    lastMinutes: last?.submission?.minutesKnown === false ? null : last?.timeMinutes ?? null,
+    lastMinutes: last?.submission?.minutesKnown === false || (last?.repository && !last.timeMinutes) ? null : last?.timeMinutes ?? null,
     bestMinutes: solvedTimes.length > 0 ? Math.min(...solvedTimes) : null,
   };
 }
@@ -67,9 +67,9 @@ export function solvedProblems(problems: UserProblem[]): UserProblem[] {
 }
 
 /** Distinct solved problems per difficulty. */
-export function countByDifficulty(problems: UserProblem[]): Record<Difficulty, number> {
+export function countByDifficulty(problems: UserProblem[]): Record<Exclude<Difficulty, "Unknown">, number> & { Unknown?: number } {
   const counts = Object.fromEntries(difficulties.map((d) => [d, 0])) as Record<Difficulty, number>;
-  for (const p of solvedProblems(problems)) counts[p.difficulty] += 1;
+  for (const p of solvedProblems(problems)) counts[p.difficulty] = (counts[p.difficulty] ?? 0) + 1;
   return counts;
 }
 
@@ -87,7 +87,7 @@ export function solvedInLastDays(problems: UserProblem[], reference: string, day
 
 /** Average minutes over all solved attempts (0 when none). */
 export function averageSolveTime(problems: UserProblem[]): number {
-  const times = problems.flatMap((p) => p.attempts.filter((a) => isSolvedOutcome(a.outcome) && a.submission?.minutesKnown !== false).map((a) => a.timeMinutes));
+  const times = problems.flatMap((p) => p.attempts.filter((a) => isSolvedOutcome(a.outcome) && a.submission?.minutesKnown !== false && (!a.repository || a.timeMinutes > 0)).map((a) => a.timeMinutes));
   return times.length === 0 ? 0 : times.reduce((s, t) => s + t, 0) / times.length;
 }
 

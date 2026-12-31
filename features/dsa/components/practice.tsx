@@ -312,6 +312,10 @@ export function Practice({ stats, state, timeZone }: { stats: Metrics; state: Tr
           <p className={subdued}>
             Daily distinct solves · bottom row shows cumulative problems solved through each day.
           </p>
+          {!!stats.repositoryActivity?.length && <div className="space-y-2">
+            <h3 className="text-sm font-medium">Recent GitHub solves</h3>
+            {stats.repositoryActivity.map(item => <p key={item.id} className={subdued}>{item.date} / {item.title}</p>)}
+          </div>}
           <h3 className="text-sm font-medium">Recent imported submissions</h3>
           {!stats.recent.length && (
             <p className={subdued}>Import a personal record to see its original verdict and submission time.</p>

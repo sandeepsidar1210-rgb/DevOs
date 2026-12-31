@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { completion, levels, reviewDraft, type Candidate } from "../../../shared/repository";
+import { syncFeedback, completion, levels, reviewDraft, type Candidate } from "../../../shared/repository";
 import { useDaily, useWrite } from "../lib/daily";
 import { Action, ui } from "../ui";
 import { Choices, Field, LinkButton, Sheet, s } from "./daily";
@@ -54,13 +54,13 @@ export function RepositoryReview() {
     <View style={[ui.panel, s.split]}>
       <View style={s.flex}>
         <Text style={s.kicker}>Private GitHub</Text>
-        <Text style={s.body}>{version ? data.pending.length + " to review" : "DSA repository"}</Text>
+        <Text style={s.body}>{data.automation === "failed" ? "Sync needs attention" : data.automation === "processing" ? "Syncing..." : version ? data.pending.length + " to review" : "DSA repository"}</Text>
       </View>
       <LinkButton title={version ? "Review" : "Set up"} onPress={() => show(true)}/>
     </View>
     {open && <Sheet title="Repository review" close={close} busy={write.busy}>
       <Text style={s.body}>{data.name}</Text>
-      <Text style={s.meta}>Confirming adds a manual solve. GitHub files cannot verify a LeetCode verdict or solve date.</Text>
+      <Text style={s.meta}>{syncFeedback(data.automation)}</Text>
       {data.lastSync && <Text style={s.meta}>Last sync {new Date(data.lastSync).toLocaleString()} · {data.head}{"\n"}{data.summary}</Text>}
       <Action title={version ? "Sync changes" : "Scan repository"} busy={write.busy}
         onPress={() => write.save({ op: "scan", version }, () => select(0))}/>

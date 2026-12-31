@@ -23,6 +23,7 @@ const candidate = z.object({
 export const repositoryView = z.discriminatedUnion("available", [
   z.object({ available: z.literal(false) }),
   z.object({
+    automation: z.enum(["off","setup","ready","processing","failed"]).optional(),
     available: z.literal(true), name: z.string(), version: version.nullable(),
     lastSync: z.iso.datetime().nullable(), head: z.string().nullable(),
     pending: z.array(candidate), reviewed: z.int(), summary: z.string(),
@@ -31,6 +32,16 @@ export const repositoryView = z.discriminatedUnion("available", [
 export type RepositoryChange = z.infer<typeof repositoryChange>;
 export type Queue = Extract<z.infer<typeof repositoryView>, { available: true }>;
 export type Candidate = z.infer<typeof candidate>;
+
+export function syncFeedback(status: Queue["automation"]) {
+  switch (status) {
+    case "setup": return "Scan once to establish a baseline for automatic sync.";
+    case "processing": return "Processing GitHub changes...";
+    case "failed": return "Sync interrupted. Check the GitHub App installation and limits, then sync changes again.";
+    case "ready": return "New solutions count on the local detection date. Ambiguous matches stay here for review.";
+    default: return "Manual sync. Push automation needs server setup.";
+  }
+}
 
 export function reviewDraft(item: Candidate) {
   return { title: item.title, difficulty: item.difficulty, date: "", minutes: "" };

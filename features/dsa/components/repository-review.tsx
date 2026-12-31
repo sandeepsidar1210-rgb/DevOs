@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SectionCard } from "@/components/shared/section-card";
-import { completion, levels, repositoryView, reviewDraft, type Candidate, type Queue, type RepositoryChange } from "@/shared/repository";
+import { syncFeedback, completion, levels, repositoryView, reviewDraft, type Candidate, type Queue, type RepositoryChange } from "@/shared/repository";
 
 const control = "min-h-10 min-w-0 rounded-lg border bg-background px-3 py-2 text-sm";
 type Send = (input: RepositoryChange) => void;
@@ -70,6 +70,22 @@ export function RepositoryReview() {
     });
     return () => controller.abort();
   }, []);
+  useEffect(() => {
+    if (!state?.version || !state.automation || state.automation === "off" || busy) return;
+    const controller = new AbortController();
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const latest = await load(controller.signal);
+        if (controller.signal.aborted) return;
+        if (latest?.version !== state.version) router.refresh();
+        setState(latest);
+      } catch {
+        if (!controller.signal.aborted) warn("Could not refresh repository status.");
+      }
+    }, state.automation === "processing" ? 5000 : 60000);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [busy, router, state?.automation, state?.version]);
   function run(input?: RepositoryChange) {
     if (busy) return;
     warn("");
@@ -92,7 +108,7 @@ export function RepositoryReview() {
   }
   if (!state && !error && !busy) return null;
   const item = state?.pending.find(g => g.key === selected) ?? state?.pending[0];
-  return <SectionCard title="Private repository" description="Review filename suggestions. Confirmed solves are manual DSA entries. GitHub cannot verify LeetCode verdicts or dates.">
+  return <SectionCard title="Private repository" description="GitHub solutions are tracked separately from verified LeetCode submissions.">
     <div className="grid gap-3" aria-busy={busy}>
       {state && <>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -101,6 +117,7 @@ export function RepositoryReview() {
             {state.version ? "Sync changes" : "Scan repository"}
           </Button>
         </div>
+        <p role="status" className="text-sm">{syncFeedback(state.automation)}</p>
         {state.lastSync && <div className="text-xs leading-relaxed text-muted-foreground">
           Last sync {new Date(state.lastSync).toLocaleString()} · {state.head}<br/>{state.summary}
         </div>}

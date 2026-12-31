@@ -63,9 +63,10 @@ export type Tracking = z.infer<typeof tracking>;
 export const metrics = z.object({
   streak: z.number(), best: z.number(), active: z.number(), today: z.number(), weekly: z.number(),
   insight: z.string(), revisits: z.number(),
-  difficulty: z.object({ Easy: z.number(), Medium: z.number(), Hard: z.number() }),
+  difficulty: z.object({ Easy: z.number(), Medium: z.number(), Hard: z.number(), Unknown: z.number().optional() }),
   topics: z.array(z.object({ topic: z.string(), count: z.number() })),
   days: z.array(z.object({date:z.string(),count:z.number(),total:z.number()})),
+  repositoryActivity: z.array(z.object({ id, title: z.string(), date: z.iso.date() })).optional(),
   recent: z.array(submission.extend({title:z.string()})),
 });
 export type Metrics = z.infer<typeof metrics>;

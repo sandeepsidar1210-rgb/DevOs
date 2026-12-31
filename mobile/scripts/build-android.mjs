@@ -3,6 +3,7 @@ import { parseEnv } from "node:util";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { buildEnvironment, scannerInput } from "./build-security.mjs";
 import { apiOrigin } from "../src/lib/origin.ts";
 
 const target = process.argv[2];
@@ -15,10 +16,7 @@ const origin = qa ? "http://localhost:3000" : apiOrigin(pinned, false);
 if (!qa && origin !== pinned) throw Error("Use a canonical production origin without a trailing slash.");
 if (!qa && !existsSync(resolve(homedir(), ".devos/android.properties")))
   throw Error("Configure the private Android signing file first.");
-const env = { ...process.env, NODE_ENV: "production", EXPO_NO_DOTENV: "1", DEVOS_ANDROID_TARGET: target };
-for (const key in env) if (/^(EXPO_PUBLIC_|DATABASE_URL|DIRECT_URL|TEST_DATABASE_URL|BETTER_AUTH_|DSA_GITHUB_|GITHUB_CLIENT_|ANTHROPIC_|DEVOS_ERROR_)/.test(key)) delete env[key];
-env.EXPO_PUBLIC_API_URL = origin;
-if (qa) env.EXPO_PUBLIC_DEVOS_QA = "1";
+const env = buildEnvironment(process.env, target, origin);
 const win = process.platform === "win32";
 if (win) env.ANDROID_HOME ??= resolve(env.LOCALAPPDATA, "Android/Sdk");
 
@@ -41,10 +39,8 @@ run(win ? "cmd.exe" : "./gradlew", [...(win ? ["/d","/c","gradlew.bat"] : []), "
 const variant = qa ? "qa" : "release";
 const file = resolve("android/app/build/outputs", bundle ? "bundle" : "apk", variant, "app-" + variant + (bundle ? ".aab" : ".apk"));
 // Compare locally after packaging. Never pass backend values to Gradle, Metro or argv.
-const names = ["DATABASE_URL","DIRECT_URL","TEST_DATABASE_URL","BETTER_AUTH_SECRET","GITHUB_CLIENT_SECRET","DSA_GITHUB_PRIVATE_KEY","ANTHROPIC_API_KEY","DEVOS_ERROR_WEBHOOK_URL"];
 const sources = [process.env, ...["../.env.local", "../.env.production.local"].filter(existsSync).map(path => parseEnv(readFileSync(path, "utf8")))];
-const secrets = sources.flatMap(source => names.map(key => source[key]).filter(Boolean));
-run("java", ["scripts/VerifyArchive.java", file, target], ".", secrets.join("\n"));
+run("java", ["scripts/VerifyArchive.java", file, target], ".", scannerInput(sources));
 if (!bundle) {
   const tools = resolve(env.ANDROID_HOME || env.ANDROID_SDK_ROOT, "build-tools/37.0.0");
   const signer = resolve(tools, "lib/apksigner.jar");

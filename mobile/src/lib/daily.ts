@@ -19,7 +19,7 @@ export async function request(client: QueryClient, owner: string, path: string, 
     if (signal?.aborted) abort();
     const response = await fetch(baseURL + "/api/v1/" + path, {
       method: body ? "POST" : "GET", credentials: "omit", redirect: "error", signal: controller.signal,
-      headers: { cookie, Accept: "application/json", ...(body ? { "Content-Type": "application/json", "X-DevOS-Client": "native" } : {}) },
+      headers: { "X-DevOS-DSA": "15", cookie, Accept: "application/json", ...(body ? { "Content-Type": "application/json", "X-DevOS-Client": "native" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     if (response.status === 401 && client.getQueryData(me.queryKey)?.id === owner) {

@@ -92,7 +92,7 @@ function spellingConflicts(groups: Group[]) {
   return conflicts;
 }
 
-export type Owned = { slug: string; title: string; difficulty: NonNullable<Candidate["difficulty"]>; solved: boolean };
+export type Owned = { slug: string; title: string; difficulty: Candidate["difficulty"]; solved: boolean };
 export function suggestions(data: Manifest, catalog: string[], owned: Owned[]): Candidate[] {
   const conflicts = spellingConflicts(data.groups);
   const index = new Map<string, Set<string>>();

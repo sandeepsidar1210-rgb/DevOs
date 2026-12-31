@@ -91,7 +91,9 @@ describe.skipIf(!testUrl)("DSA actions (integration, test database)", () => {
   });
 
   it("repeated demo resets free the unique key without deleting another user's data", async () => {
-    const input = fresh("Reset");
+    // Bob uses UTC. Between midnight and 05:30 in Kolkata, Alice's today
+    // is still tomorrow for Bob. Use a date valid for both accounts.
+    const input = fresh("Reset", { date: todayKey("UTC") });
     as(bob);
     expect((await logProblemAction(input)).ok).toBe(true);
     const untouched = await problemsOf(bob);

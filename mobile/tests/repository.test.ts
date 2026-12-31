@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { completion, repositoryChange, repositoryView, reviewDraft, type Candidate } from "../../shared/repository.ts";
+import { syncFeedback, completion, repositoryChange, repositoryView, reviewDraft, type Candidate } from "../../shared/repository.ts";
 
 const item: Candidate = { paths: ["twoSum.c"], key: "twosum", title: "Two Sum", difficulty: null,
   match: "Catalog", solved: false, languages: ["C"] };
@@ -23,4 +23,11 @@ test("strict queue operations and unavailable response", () => {
   assert.ok(repositoryChange.safeParse({ op: "skip", key: item.key, version }).success);
   assert.ok(!repositoryChange.safeParse({ op: "skip", key: item.key }).success);
   assert.ok(!repositoryChange.safeParse({ op: "scan", version, userId: "another" }).success);
+});
+
+test("automatic sync status includes recovery guidance without a fake success", () => {
+  assert.match(syncFeedback("processing"), /Processing/);
+  assert.match(syncFeedback("failed"), /sync changes again/);
+  assert.match(syncFeedback("ready"), /detection date/);
+  assert.match(syncFeedback(undefined), /Manual/);
 });

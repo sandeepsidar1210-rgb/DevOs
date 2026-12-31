@@ -5,7 +5,14 @@ import { addAttempt, logProblem, setRevisit, updateAttempt } from "@/features/ds
 import { writes } from "@/shared/daily";
 
 export function GET(request: Request) {
-  return readDaily(request, dsaView);
+  return readDaily(request, async user => {
+    const data = await dsaView(user);
+    // Older installed builds have a strict three-level enum and attempt shape.
+    if (request.headers.get("x-devos-dsa") !== "15") {
+      data.problems = data.problems.filter(p => p.difficulty !== "Unknown");
+    }
+    return data;
+  });
 }
 
 export function POST(request: Request) {

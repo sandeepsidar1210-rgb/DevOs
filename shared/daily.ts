@@ -20,6 +20,7 @@ const problemFields = z.strictObject({
   topics: z.array(z.string()), url: z.string().nullable(),
 });
 const problem = problemFields.extend({
+  difficulty: z.enum([...difficulties, "Unknown"]),
   id, slug: z.string(), revisit: z.boolean(), status: z.enum(problemStatuses),
   attempts: z.array(attempt.extend({ id })),
 });
@@ -52,7 +53,7 @@ export const reads = {
   practice: z.object({
     ...calendar, solved: z.number(), tracking, metrics,
     problems: z.array(problem.extend({ ...journal.shape, imported: z.boolean(), externalProblemId: z.string().nullable(),
-      attempts: z.array(attempt.extend({ id, submission: submission.nullable() })),
+      attempts: z.array(attempt.extend({ id, repository: z.boolean().optional(), submission: submission.nullable() })),
     })),
   }),
   today: z.object({

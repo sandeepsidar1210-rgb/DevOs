@@ -130,7 +130,7 @@ export function Insights({ data, tracking, timeZone }: {data:Metrics;tracking:Tr
       </View>
       <Text style={s.meta}>{data.insight}</Text>
       <View style={s.row}>{Object.entries(data.difficulty).map(([key,v],i)=>
-        <Text key={key} style={[s.meta,s.flex,{color:[colors.success,"#FBBF79","#FF8EA3"][i]}]}>{key} · {v}</Text>)}</View>
+        <Text key={key} style={[s.meta,s.flex,{color:[colors.success,"#FBBF79","#FF8EA3",colors.quiet][i]}]}>{key} · {v}</Text>)}</View>
       <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>toggle(!open)} style={s.small}>
         <Text style={ui.label}>{open?"Hide breakdown ↑":"Activity, topics & submissions ↓"}</Text>
       </Pressable>
@@ -148,6 +148,10 @@ export function Insights({ data, tracking, timeZone }: {data:Metrics;tracking:Tr
       <Text style={s.meta}>Bottom row · all-time solved through each day</Text>
       <Text style={s.heading}>Topics</Text>
       <Text style={ui.caption}>{data.topics.map(t=>t.topic+" · "+t.count).join("     ")||"Solve a tagged problem to see coverage."}</Text>
+      {!!data.repositoryActivity?.length && <>
+        <Text style={s.heading}>Recent GitHub solves</Text>
+        {data.repositoryActivity.map(item => <Text key={item.id} style={s.meta}>{item.date} / {item.title}</Text>)}
+      </>}
       <Text style={s.heading}>Imported submissions</Text>
       {!data.recent.length && <Text style={s.meta}>No submissions imported yet.</Text>}
       {data.recent.map(item=><View key={item.externalId} style={s.hair}>

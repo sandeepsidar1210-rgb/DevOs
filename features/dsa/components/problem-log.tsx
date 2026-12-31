@@ -29,6 +29,7 @@ const difficultyOptions = [
   { value: "Easy", label: "Easy" },
   { value: "Medium", label: "Medium" },
   { value: "Hard", label: "Hard" },
+  { value: "Unknown", label: "Unknown" },
 ] as const;
 
 const statusOptions = [
@@ -354,9 +355,10 @@ function AttemptList({ id, problem, onEdit, onDelete, onAdd }: { id: string; pro
           <li key={a.id} className="flex items-center gap-3 px-3 py-1.5 text-xs">
             <span className="w-16 text-muted-foreground">{formatShortDate(a.date)}</span>
             <span className={cn("flex-1 font-medium", outcomeClass[a.outcome])}>{a.outcome}
+              {a.repository && <span className="block text-muted-foreground">GitHub solution</span>}
               {a.submission && <span className="block text-muted-foreground">{sourceName(a.submission.origin)} · #{a.submission.externalId} · {a.submission.accepted?"Accepted":"Rejected"}</span>}
             </span>
-            <span className="font-mono text-muted-foreground tabular-nums">{a.submission?.minutesKnown===false?"—":formatMinutes(a.timeMinutes)}</span>
+            <span className="font-mono text-muted-foreground tabular-nums">{(a.repository && !a.timeMinutes) || a.submission?.minutesKnown===false?"—":formatMinutes(a.timeMinutes)}</span>
             <Button variant="ghost" size="icon-xs" aria-label={`Edit attempt on ${formatShortDate(a.date)}`} onClick={() => onEdit(a)}>
               <Pencil />
             </Button>

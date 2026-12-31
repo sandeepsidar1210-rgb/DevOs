@@ -1,7 +1,7 @@
 import { difficulties, platforms, attemptOutcomes, problemStatuses } from "@/shared/options";
 export { difficulties, platforms, attemptOutcomes, problemStatuses };
 
-export type Difficulty = (typeof difficulties)[number];
+export type Difficulty = (typeof difficulties)[number] | "Unknown";
 
 
 export type Platform = (typeof platforms)[number];
@@ -22,6 +22,7 @@ export type AttemptOutcome = (typeof attemptOutcomes)[number];
 export type ProblemDisplayStatus = (typeof problemStatuses)[number];
 
 export interface AttemptEntry {
+  repository?: boolean;
   submission?: import("zod").infer<typeof import("@/shared/practice").submission> | null;
   id: string;
   /** ISO date `YYYY-MM-DD`. */

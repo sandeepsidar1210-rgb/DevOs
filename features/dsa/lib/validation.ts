@@ -63,7 +63,7 @@ const url = z
 
 const detailsShape = {
   title,
-  difficulty: z.enum(difficulties, { error: "Pick a difficulty." }),
+  difficulty: z.enum([...difficulties, "Unknown"], { error: "Pick a difficulty." }),
   topics,
   url,
 };

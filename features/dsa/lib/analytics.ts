@@ -7,10 +7,13 @@ import type { UserProblem } from "../types";
 export function practiceMetrics(problems: UserProblem[], today: string): Metrics {
   const dates = new Map<string, number>();
   const first: string[] = [];
+  const repositoryActivity: NonNullable<Metrics["repositoryActivity"]> = [];
   const recent: Metrics["recent"] = [];
   for (const problem of problems) {
     const solved = new Set<string>();
     for (const attempt of problem.attempts) {
+      if (attempt.repository && isSolvedOutcome(attempt.outcome) && attempt.date <= today)
+        repositoryActivity.push({ id: attempt.id, title: problem.title, date: attempt.date });
       if (attempt.submission) recent.push({ ...attempt.submission, title: problem.title });
       if (isSolvedOutcome(attempt.outcome) && attempt.date <= today) solved.add(attempt.date);
     }
@@ -45,6 +48,7 @@ export function practiceMetrics(problems: UserProblem[], today: string): Metrics
     difficulty: countByDifficulty(problems),
     days,
     revisits,
+    repositoryActivity: repositoryActivity.sort((a,b) => b.date.localeCompare(a.date)).slice(0, 6),
     recent: recent.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)).slice(0, 12),
   };
 }

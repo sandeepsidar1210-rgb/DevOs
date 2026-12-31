@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import type { Difficulty } from "../types";
 
 export const difficultyStyle: Record<Difficulty, { text: string; bg: string; bar: string }> = {
+  Unknown: { text: "text-muted-foreground", bg: "bg-muted", bar: "bg-muted-foreground" },
   Easy: { text: "text-success", bg: "bg-success/10", bar: "bg-success" },
   Medium: { text: "text-warning", bg: "bg-warning/10", bar: "bg-warning" },
   Hard: { text: "text-destructive", bg: "bg-destructive/10", bar: "bg-destructive" },

@@ -278,6 +278,7 @@ enum Difficulty {
   EASY
   MEDIUM
   HARD
+  UNKNOWN
 }
 
 /// Deprecated since M5b (only on the deprecated dsa_attempts.status column):
@@ -355,6 +356,7 @@ model DsaAttempt {
   outcome       AttemptOutcome @default(SOLVED)
   solvedAt      DateTime       @db.Date
   timeMinutes   Int
+  repositoryKey String?
   submissionId  String?
   submission DsaSubmission? @relation(fields: [submissionId, userId], references: [id, userId], onDelete: NoAction)
   createdAt     DateTime       @default(now())
@@ -374,6 +376,7 @@ model DsaAttempt {
   userProblem DsaUserProblem @relation(fields: [userProblemId, userId], references: [id, userId], onDelete: Cascade)
 
   @@index([userId, solvedAt])
+  @@unique([userId, repositoryKey])
   @@unique([submissionId, userId])
   @@index([userProblemId])
   @@map("dsa_attempts")
@@ -404,8 +407,26 @@ model DsaRepository {
   version        String
   lastSync       DateTime
   manifest       Json
+  pushes         DsaPush[]
 
   @@map("dsa_repositories")
+}
+
+/// Durable inbox. A lease fences late workers after a serverless interruption.
+model DsaPush {
+  deliveryId String @id
+  accountId String
+  repository DsaRepository @relation(fields: [accountId], references: [accountId], onDelete: Cascade)
+  head String
+  state String @default("queued")
+  lease String?
+  tries Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([accountId, createdAt])
+  @@index([state, updatedAt])
+  @@map("dsa_pushes")
 }
 
 model DsaSync {

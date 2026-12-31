@@ -264,7 +264,7 @@ function LogProblemForm({ today, problems, onDone }: { today: string; problems: 
       {!existing && (
         <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
           <FormField id="dsa-difficulty" label="Difficulty" error={errors.difficulty || undefined}>
-            <ChoiceSelect id="dsa-difficulty" value={values.difficulty} options={difficulties} onChange={(v) => set("difficulty", v)} error={errors.difficulty || undefined} />
+            <ChoiceSelect id="dsa-difficulty" value={values.difficulty} options={values.difficulty === "Unknown" ? [...difficulties, "Unknown"] as const : difficulties} onChange={(v) => set("difficulty", v)} error={errors.difficulty || undefined} />
           </FormField>
           <TopicsField value={values.topics} onChange={(v) => set("topics", v)} suggestions={suggestions} error={topicError(errors)} />
         </div>
@@ -322,7 +322,7 @@ function ProblemDetailsForm({ problem, problems, onDone }: { problem: UserProble
       </div>
       <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
         <FormField id="dsa-difficulty" label="Difficulty" error={errors.difficulty || undefined}>
-          <ChoiceSelect id="dsa-difficulty" value={values.difficulty} options={difficulties} onChange={(v) => set("difficulty", v)} error={errors.difficulty || undefined} />
+          <ChoiceSelect id="dsa-difficulty" value={values.difficulty} options={values.difficulty === "Unknown" ? [...difficulties, "Unknown"] as const : difficulties} onChange={(v) => set("difficulty", v)} error={errors.difficulty || undefined} />
         </FormField>
         <TopicsField value={values.topics} onChange={(v) => set("topics", v)} suggestions={suggestions} error={topicError(errors)} />
       </div>

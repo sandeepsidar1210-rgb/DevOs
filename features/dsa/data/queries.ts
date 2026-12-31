@@ -24,7 +24,7 @@ export async function getUserProblems(userId: string): Promise<UserProblem[]> {
       problem: { select: { platform: true, slug: true } },
       attempts: {
         orderBy: [{ solvedAt: "desc" }, { createdAt: "desc" }],
-        select: { id: true, solvedAt: true, timeMinutes: true, outcome: true,
+        select: { id: true, repositoryKey: true, solvedAt: true, timeMinutes: true, outcome: true,
           submission: { select: { externalId: true, submittedAt: true, accepted: true, language: true, origin: true, minutesKnown: true } } },
       },
     },
@@ -43,6 +43,7 @@ export async function getUserProblems(userId: string): Promise<UserProblem[]> {
       imported: p.imported, notes: p.notes, externalProblemId: p.externalProblemId,
       learning: p.learning === "Practicing" || p.learning === "Confident" ? p.learning : "Learning",
       attempts: p.attempts.map((a) => ({ id: a.id, date: toDateKey(a.solvedAt), timeMinutes: a.timeMinutes, outcome: attemptOutcomeMap.toUi(a.outcome),
+        ...(a.repositoryKey ? { repository: true } : {}),
         submission: a.submission ? { ...a.submission, submittedAt: a.submission.submittedAt.toISOString() } : null })),
     })),
   );

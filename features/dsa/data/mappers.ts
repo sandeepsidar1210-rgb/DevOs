@@ -2,7 +2,7 @@ import type { AttemptOutcome as DbAttemptOutcome, Difficulty as DbDifficulty, Pl
 import { enumMap } from "@/lib/enum-map";
 import type { AttemptOutcome, Difficulty, Platform } from "../types";
 
-export const difficultyMap = enumMap<DbDifficulty, Difficulty>({ EASY: "Easy", MEDIUM: "Medium", HARD: "Hard" });
+export const difficultyMap = enumMap<DbDifficulty, Difficulty>({ EASY: "Easy", MEDIUM: "Medium", HARD: "Hard", UNKNOWN: "Unknown" });
 
 export const platformMap = enumMap<DbPlatform, Platform>({
   LEETCODE: "LeetCode",

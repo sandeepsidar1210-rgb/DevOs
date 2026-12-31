@@ -18,7 +18,7 @@ function Editor({ draft, close }: { draft: Draft; close: () => void }) {
   const [requestId] = useState(formKey);
   const [title, setTitle] = useState("");
   const [platform, setPlatform] = useState<Problem["platform"]>("LeetCode");
-  const [difficulty, setDifficulty] = useState<Problem["difficulty"]>("Easy");
+  const [difficulty, setDifficulty] = useState<(typeof difficulties)[number]>("Easy");
   const [topics, setTopics] = useState("");
   const [url, setUrl] = useState("");
   const [date, setDate] = useState(attempt?.date ?? draft.date);
@@ -70,7 +70,7 @@ function Details({ problem, edit, close }: {
       {problem.url?.startsWith("https://") && <LinkButton title={"Open on " + problem.platform + " ↗"} onPress={() => Linking.openURL(problem.url!)}/>}
       <View style={[s.row, s.hair]}>
         <View style={s.flex}><Text style={s.meta}>Total practice</Text>
-          <Text style={s.heading}>{problem.attempts.some(a=>a.submission?.minutesKnown!==false) ? problem.attempts.reduce((sum, attempt) => sum + attempt.timeMinutes, 0)+" min" : "—"}</Text></View>
+          <Text style={s.heading}>{problem.attempts.some(a=>a.submission?.minutesKnown!==false && (!a.repository || a.timeMinutes > 0)) ? problem.attempts.reduce((sum, attempt) => sum + attempt.timeMinutes, 0)+" min" : "—"}</Text></View>
         <View style={s.flex}><Text style={s.meta}>Last attempt</Text>
           <Text style={ui.label}>{problem.attempts.length ? label(problem.attempts[0].date) : "None"}</Text></View>
       </View>
@@ -84,7 +84,7 @@ function Details({ problem, edit, close }: {
     {problem.attempts.map(attempt => <View key={attempt.id} style={[s.row, s.hair]}>
       <View style={s.flex}>
         <Text style={s.body}>{attempt.outcome}</Text>
-        <Text style={s.meta}>{label(attempt.date)} · {attempt.submission?.minutesKnown===false?"No duration":attempt.timeMinutes+" min"}</Text>
+        <Text style={s.meta}>{attempt.repository ? "GitHub solution / " : ""}{label(attempt.date)} · {(attempt.repository && !attempt.timeMinutes) || attempt.submission?.minutesKnown===false?"No duration":attempt.timeMinutes+" min"}</Text>
         {attempt.submission && <Text style={s.meta}>{sourceName(attempt.submission.origin)} · #{attempt.submission.externalId} · {attempt.submission.accepted?"Accepted":"Rejected"}</Text>}
       </View>
       <LinkButton title="Edit" hint={"Edit " + attempt.outcome + " on " + attempt.date}
@@ -125,7 +125,7 @@ export default function Dsa() {
           </View>}
           {filters && <View style={ui.panel}>
             <Choices title="Status" values={["All", ...problemStatuses]} selected={status} pick={setStatus}/>
-            <Choices title="Difficulty" values={["All", ...difficulties]} selected={difficulty} pick={setDifficulty}/>
+            <Choices title="Difficulty" values={["All", ...difficulties, "Unknown"]} selected={difficulty} pick={setDifficulty}/>
             <Choices title="Platform" values={["All", ...platforms]} selected={platform} pick={setPlatform}/>
           </View>}
           {visible.length === 0 && <Text style={ui.caption}>Try a different title, topic or filter.</Text>}
